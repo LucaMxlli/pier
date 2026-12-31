@@ -19,6 +19,7 @@ struct PomodoroWidget: View {
                         }
                         .frame(width: 30, height: 30)
                         .contentShape(Circle())
+                        .clickable()
                         .onTapGesture { p.toggle() }
                         VStack(alignment: .leading, spacing: 0) {
                             Text(String(format: "%02d:%02d", p.remaining / 60, p.remaining % 60))
@@ -92,6 +93,7 @@ struct WaterWidget: View {
                     .monospacedDigit()
             }
         }
+        .clickable()
         .onTapGesture { withAnimation { w.add() } }
         .help("Klick = ein Glas getrunken")
         .contextMenu {
@@ -227,6 +229,7 @@ struct ClipboardWidget: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
+        .clickable()
         .onTapGesture { show.toggle() }
         .onReceive(NotificationCenter.default.publisher(for: .pierDismissPopovers)) { _ in show = false }
         .popover(isPresented: $show, arrowEdge: .top) {

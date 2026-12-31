@@ -212,6 +212,14 @@ struct Tile<Content: View>: View {
     }
 }
 
+extension View {
+    /// Pointing-hand cursor while hovering. Uses set() rather than push/pop, which can get unbalanced
+    /// when the dock hides under the pointer.
+    func clickable() -> some View {
+        onHover { inside in (inside ? NSCursor.pointingHand : NSCursor.arrow).set() }
+    }
+}
+
 struct Ring: View {
     var value: Double
     var color: Color = .accentColor

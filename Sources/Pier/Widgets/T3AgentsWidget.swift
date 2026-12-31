@@ -245,6 +245,7 @@ struct T3AgentsWidget: View {
                 ForEach(shown) { r in
                     AgentRow(run: r)
                         .contentShape(Rectangle())
+                        .clickable()
                         .onTapGesture { t3.openThread(r.threadID) }
                 }
                 if all.count > shown.count {
@@ -252,6 +253,7 @@ struct T3AgentsWidget: View {
                         .font(.system(size: 9))
                         .foregroundStyle(.secondary)
                         .contentShape(Rectangle())
+                        .clickable()
                         .onTapGesture { show.toggle() }
                 }
             }
@@ -302,6 +304,7 @@ struct T3AgentsWidget: View {
                 }
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .contentShape(Rectangle())
+                .clickable()
                 .onTapGesture { t3.openThread(r.threadID); show = false }
             }
         }

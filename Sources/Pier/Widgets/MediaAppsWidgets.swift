@@ -200,6 +200,7 @@ struct StackGrid: View {
                                     .frame(width: 74, height: 26, alignment: .top)
                             }
                             .contentShape(Rectangle())
+                            .clickable()
                             .onTapGesture { NSWorkspace.shared.open(f); close() }
                             .onDrag { NSItemProvider(contentsOf: f) ?? NSItemProvider() }
                             .contextMenu {
@@ -455,5 +456,6 @@ struct NowPlayingWidget: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .clickable()
     }
 }

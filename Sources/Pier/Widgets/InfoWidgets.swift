@@ -137,6 +137,7 @@ struct CalendarWidget: View {
             if compact { compactBody } else { full }
         }
         .onAppear { ev.start() }
+        .clickable()
         .onTapGesture { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app")) }
     }
 
