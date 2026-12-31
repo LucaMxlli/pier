@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             ClipboardService.shared.start()
             RunningApps.shared.start()
             NowPlayingService.shared.start()
+            T3AgentsService.shared.start()
         }
         setupStatusItem()
         if SystemDock.isReplaced { SystemDock.apply(true) }

@@ -59,8 +59,8 @@ final class DockController {
             .sink { [weak self] _ in self?.relayout() }
             .store(in: &bag)
         // Widgets that appear/disappear on their own (music) change the dock width.
-        NowPlayingService.shared.$player
-            .removeDuplicates()
+        NowPlayingService.shared.$player.map { $0 != nil }
+            .merge(with: T3AgentsService.shared.$hasContent)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 DispatchQueue.main.async { self?.relayout() }

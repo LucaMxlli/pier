@@ -103,6 +103,101 @@ struct FolderIcon: View {
     }
 }
 
+/// Newest files of a folder, like a Dock stack.
+func newestFiles(in folder: URL, limit: Int) -> [URL] {
+    let keys: [URLResourceKey] = [.addedToDirectoryDateKey, .contentModificationDateKey]
+    let items = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys,
+                                                               options: [.skipsHiddenFiles])) ?? []
+    func date(_ u: URL) -> Date {
+        let v = try? u.resourceValues(forKeys: Set(keys))
+        return v?.addedToDirectoryDate ?? v?.contentModificationDate ?? .distantPast
+    }
+    return Array(items.map { ($0, date($0)) }.sorted { $0.1 > $1.1 }.prefix(limit).map(\.0))
+}
+
+/// Folder shown the way the macOS Dock shows a stack: the newest files piled on top of each other.
+struct StackIcon: View {
+    let path: String
+    let size: CGFloat
+    @State private var files: [URL] = []
+
+    var body: some View {
+        let inner = size * 0.82
+        ZStack {
+            if files.isEmpty {
+                FolderIcon(path: path, size: size)
+            } else {
+                ForEach(Array(files.reversed().enumerated()), id: \.element) { i, f in
+                    let depth = files.count - 1 - i   // 0 = top
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: f.path))
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: inner, height: inner)
+                        .rotationEffect(.degrees([0, -7, 6][min(depth, 2)]))
+                        .offset(y: CGFloat(-depth) * size * 0.035)
+                        .shadow(color: .black.opacity(0.3), radius: 1.5, y: 1)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .task(id: path) {
+            while !Task.isCancelled {
+                files = newestFiles(in: URL(fileURLWithPath: path), limit: 3)
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+    }
+}
+
+struct StackGrid: View {
+    let folder: URL
+    let close: () -> Void
+    @State private var files: [URL] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(FileManager.default.displayName(atPath: folder.path)).font(.headline)
+                Spacer()
+                Button("Im Finder öffnen") { NSWorkspace.shared.open(folder); close() }
+            }
+            .padding(10)
+            Divider()
+            if files.isEmpty {
+                Text("Ordner ist leer").foregroundStyle(.secondary).padding(14)
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(78), spacing: 6), count: 4), spacing: 10) {
+                        ForEach(files, id: \.self) { f in
+                            VStack(spacing: 3) {
+                                Image(nsImage: NSWorkspace.shared.icon(forFile: f.path))
+                                    .resizable().interpolation(.high)
+                                    .frame(width: 46, height: 46)
+                                Text(f.lastPathComponent)
+                                    .font(.system(size: 10))
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.center)
+                                    .frame(width: 74)
+                            }
+                            .contentShape(Rectangle())
+                            .onTapGesture { NSWorkspace.shared.open(f); close() }
+                            .onDrag { NSItemProvider(contentsOf: f) ?? NSItemProvider() }
+                            .contextMenu {
+                                Button("Öffnen") { NSWorkspace.shared.open(f); close() }
+                                Button("Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting([f]); close() }
+                            }
+                        }
+                    }
+                    .padding(10)
+                }
+                .frame(maxHeight: 360)
+            }
+        }
+        .frame(width: 350)
+        .onAppear { files = newestFiles(in: folder, limit: 40) }
+    }
+}
+
 struct DockDivider: View {
     @Environment(\.dockScale) private var s
     var body: some View {
@@ -167,6 +262,7 @@ struct AppIcon: View {
     var pinned: Bool = true
     @State private var hover = false
     @State private var bounce = false
+    @State private var showStack = false
 
     @ViewBuilder private var iconView: some View {
         if path.hasSuffix(".app") {
@@ -174,7 +270,7 @@ struct AppIcon: View {
                 .resizable()
                 .interpolation(.high)
         } else {
-            FolderIcon(path: path, size: size)
+            StackIcon(path: path, size: size)
         }
     }
 
@@ -196,8 +292,12 @@ struct AppIcon: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { bounce = false }
             }
-            if url.pathExtension == "app" { RunningApps.shared.activate(url) } else { NSWorkspace.shared.open(url) }
+            if url.pathExtension == "app" { RunningApps.shared.activate(url) } else { showStack.toggle() }
         }
+        .popover(isPresented: $showStack, arrowEdge: .top) {
+            StackGrid(folder: url) { showStack = false }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .pierDismissPopovers)) { _ in showStack = false }
         .help(url.deletingPathExtension().lastPathComponent)
         .contextMenu {
             Button("Öffnen") { NSWorkspace.shared.open(url) }

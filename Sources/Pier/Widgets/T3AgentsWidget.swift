@@ -22,11 +22,16 @@ final class T3AgentsService: ObservableObject {
     private var task: Task<Void, Never>?
     private let dbPath = NSHomeDirectory() + "/.t3/userdata/statev2.sqlite"
 
+    /// Whether the widget currently has anything to show (drives dock relayout).
+    @Published var hasContent = false
+
     func start() {
         guard task == nil else { return }
         task = Task {
             while !Task.isCancelled {
                 await refresh()
+                let has = !active.isEmpty || !recent.isEmpty
+                if has != hasContent { hasContent = has }
                 try? await Task.sleep(for: .seconds(2.5))
             }
         }
@@ -95,44 +100,61 @@ struct T3AgentsWidget: View {
     @Environment(\.dockCompact) private var compact
     @Environment(\.dockScale) private var s
     @State private var show = false
-    @State private var pulse = false
+
+    private static let appPath = ["/Applications/T3 Code (Beta).app", "/Applications/T3 Code.app"]
+        .first { FileManager.default.fileExists(atPath: $0) }
 
     var body: some View {
+        // Nothing running or just finished: take no space, like the music widget.
+        if !t3.active.isEmpty || !t3.recent.isEmpty {
+            content
+        }
+    }
+
+    private var content: some View {
+        let h = baseTile * s
         let first = t3.active.first ?? t3.recent.first
-        Tile(units: compact ? 2.3 : 2.6) {
-            HStack(spacing: 8) {
-                ZStack {
-                    Circle()
-                        .fill(statusColor.opacity(0.18))
-                        .frame(width: 30, height: 30)
-                        .scaleEffect(pulse && !t3.active.isEmpty ? 1.12 : 1)
-                    Image(systemName: t3.active.isEmpty ? (t3.recent.isEmpty ? "sparkles" : "checkmark") : "sparkles")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(statusColor)
-                        .symbolEffect(.pulse, isActive: !t3.active.isEmpty)
-                }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(headline)
-                        .font(.system(size: 9.5, weight: .semibold))
-                        .foregroundStyle(statusColor)
-                        .lineLimit(1)
-                    Text(first?.title ?? "Keine Agents aktiv")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(first == nil ? .secondary : .primary)
-                        .lineLimit(1)
-                    if t3.active.count > 1 {
-                        Text("+\(t3.active.count - 1) weitere")
-                            .font(.system(size: 9))
-                            .foregroundStyle(.secondary)
+        let icon = h - 16
+        return HStack(spacing: 7) {
+            ZStack(alignment: .topTrailing) {
+                Group {
+                    if let p = Self.appPath {
+                        Image(nsImage: NSWorkspace.shared.icon(forFile: p)).resizable().interpolation(.high)
+                    } else {
+                        Image(systemName: "sparkles").font(.system(size: icon * 0.5))
                     }
                 }
-                Spacer(minLength: 0)
+                .frame(width: icon, height: icon)
+                if t3.active.count > 1 {
+                    Text("\(t3.active.count)")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 4)
+                        .frame(minWidth: 15, minHeight: 15)
+                        .background(Capsule().fill(Color.red))
+                        .offset(x: 4, y: -3)
+                }
             }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(first?.title ?? "")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    Circle().fill(statusColor).frame(width: 6, height: 6)
+                        .opacity(t3.active.isEmpty ? 1 : 0.9)
+                        .symbolEffect(.pulse, isActive: !t3.active.isEmpty)
+                    Text(statusText)
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: h * 2.1, alignment: .leading)
+            .fixedSize(horizontal: true, vertical: false)
         }
-        .onAppear {
-            t3.start()
-            withAnimation(.easeInOut(duration: 1).repeatForever()) { pulse = true }
-        }
+        .padding(.horizontal, 6)
+        .frame(height: h)
+        .contentShape(Rectangle())
         .onTapGesture { show.toggle() }
         .onReceive(NotificationCenter.default.publisher(for: .pierDismissPopovers)) { _ in show = false }
         .popover(isPresented: $show, arrowEdge: .top) { list }
@@ -140,16 +162,16 @@ struct T3AgentsWidget: View {
 
     private var statusColor: Color {
         if t3.active.contains(where: \.needsInput) { return .orange }
-        if !t3.active.isEmpty { return .accentColor }
-        return t3.recent.isEmpty ? .secondary : .green
+        if !t3.active.isEmpty { return .blue }
+        return .green
     }
 
-    private var headline: String {
+    private var statusText: String {
         let waiting = t3.active.filter(\.needsInput).count
-        if waiting > 0 { return "\(waiting) wartet" }
-        if !t3.active.isEmpty { return t3.active.count == 1 ? "1 arbeitet" : "\(t3.active.count) arbeiten" }
-        if !t3.recent.isEmpty { return "Fertig" }
-        return "T3 Code"
+        if waiting > 0 { return "wartet auf dich" }
+        if t3.active.count > 1 { return "\(t3.active.count) Agents arbeiten" }
+        if t3.active.count == 1 { return "arbeitet" }
+        return "fertig"
     }
 
     private var list: some View {
