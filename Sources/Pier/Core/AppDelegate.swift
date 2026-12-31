@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 
 // Private CoreGraphics call: lets a background app (Pier is never active) change the cursor.
@@ -22,6 +23,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         setupStatusItem()
         if SystemDock.isReplaced { SystemDock.apply(true) }
+        enableAutostartOnFirstInstall()
+    }
+
+    /// A dock should start with the Mac: the first launch from /Applications registers Pier as a login
+    /// item, once. Turning it off in Settings is remembered and never overridden.
+    private func enableAutostartOnFirstInstall() {
+        let key = "pier.autostartDecided"
+        guard !UserDefaults.standard.bool(forKey: key),
+              Bundle.main.bundlePath.hasPrefix("/Applications/") else { return }
+        try? SMAppService.mainApp.register()
+        UserDefaults.standard.set(true, forKey: key)
     }
 
     func applicationWillTerminate(_ notification: Notification) {

@@ -216,6 +216,7 @@ struct GeneralSettings: View {
             Section("Start") {
                 Toggle("Bei der Anmeldung starten", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, on in
+                        UserDefaults.standard.set(true, forKey: "pier.autostartDecided")
                         do { on ? try SMAppService.mainApp.register() : try SMAppService.mainApp.unregister() }
                         catch { launchAtLogin = SMAppService.mainApp.status == .enabled }
                     }
