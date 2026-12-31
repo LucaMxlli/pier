@@ -1,19 +1,29 @@
 # Pier
 
-Natives macOS-Dock mit Live-Widgets (SwiftUI, macOS 14+). Kann das Systemdock ersetzen.
+Natives macOS-Dock mit Live-Widgets (SwiftUI, macOS 14+, Apple Silicon). Ersetzt auf Wunsch das Systemdock.
 
-**Widgets:** Uhr, Wetter (Open-Meteo), Apps & Ordner mit laufenden Apps und Papierkorb, Musik/Spotify,
-Termine, Erinnerungen, System (CPU/RAM/SSD), Akku, Pomodoro, Wasser, Fortschritt, Notiz, Suche,
-Zwischenablage-Verlauf, Schalter, Datei-Ablage, Farbpipette, Bildschirmfoto.
+**Download:** [Neueste Version (DMG)](https://github.com/LucaMxlli/pier/releases/latest/download/Pier.dmg) · [Website](https://pier-dock.pages.dev)
 
-**Weiteres:** Profile, Stile (Glas/Dunkel/Hell/Farbig), Größe/Radius/Abstand/Akzentfarbe,
-Position unten/oben/frei schwebend, Bildschirmwahl, Start bei Anmeldung, Systemdock ausblenden.
+**Widgets:** Uhr, Wetter (Open-Meteo), Apps & Ordner mit laufenden Apps, Downloads-Stapel und Papierkorb,
+T3 Agents, Musik/Spotify, Termine, Erinnerungen, System (CPU/RAM/SSD), Akku, Pomodoro, Wasser,
+Fortschritt, Notiz, Suche, Zwischenablage, Schalter, Datei-Ablage, Farbpipette, Bildschirmfoto.
+
+**Weiteres:** Liquid Glass (macOS 26+), Auto-Ausblenden, Profile, Rechtsklick zum Ein-/Ausblenden von Widgets,
+Import der Apps aus dem macOS-Dock.
+
+## Installation
+
+DMG öffnen, Pier nach „Programme“ ziehen. Pier ist nicht notarisiert: beim ersten Start
+*Systemeinstellungen → Datenschutz & Sicherheit → „Trotzdem öffnen“* oder
+`xattr -dr com.apple.quarantine /Applications/Pier.app`.
 
 ## Bauen
 
 ```sh
 ./scripts/build-app.sh      # -> build/Pier.app
-open build/Pier.app
+./scripts/make-dmg.sh       # -> build/Pier.dmg
 ```
 
-Debug: `build/Pier.app/Contents/MacOS/Pier --snapshot /tmp/dock.png` rendert das Dock als PNG.
+Website: `site/` (Cloudflare Pages, Projekt `pier-dock`).
+
+Debug: `Pier --snapshot /tmp/dock.png` rendert das Dock als PNG.

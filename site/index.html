@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pier – Das Dock mit Live-Widgets für macOS</title>
+<meta name="description" content="Pier ersetzt dein macOS-Dock: deine Apps plus Live-Widgets für Musik, Termine, Wetter, System und laufende KI-Agents. Liquid Glass, klein und clean. Kostenlos.">
+<meta property="og:title" content="Pier – Das Dock mit Live-Widgets für macOS">
+<meta property="og:description" content="Deine Apps plus Musik, Termine, Wetter, System und KI-Agents in einem Dock. Kostenlos für macOS.">
+<meta property="og:image" content="/icon.png">
+<link rel="icon" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #07080c;
+    --fg: #f4f5f8;
+    --muted: #9aa0ad;
+    --line: rgba(255,255,255,.08);
+    --card: rgba(255,255,255,.035);
+    --accent: #5b8cff;
+    --accent2: #8b5cf6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.55;
+    overflow-x: hidden;
+  }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+
+  /* nav */
+  nav { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+        background: rgba(7,8,12,.6); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
+  .brand img { width: 28px; height: 28px; }
+  .navlinks { display: flex; gap: 28px; font-size: 14px; color: var(--muted); }
+  .navlinks a:hover { color: var(--fg); }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px;
+         font-weight: 600; font-size: 14px; transition: transform .15s ease, background .15s ease; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-primary { background: var(--fg); color: #0b0c10; }
+  .btn-primary:hover { background: #fff; }
+  .btn-ghost { border: 1px solid var(--line); color: var(--fg); }
+  .btn-ghost:hover { background: rgba(255,255,255,.05); }
+  .btn-lg { padding: 14px 26px; font-size: 16px; }
+
+  /* hero */
+  .hero { position: relative; padding: 96px 0 40px; text-align: center; }
+  .glow { position: absolute; inset: -200px 0 auto; height: 700px; pointer-events: none;
+          background: radial-gradient(600px 320px at 30% 30%, rgba(91,140,255,.28), transparent 70%),
+                      radial-gradient(520px 300px at 72% 40%, rgba(139,92,246,.25), transparent 70%); }
+  .pill { display: inline-flex; gap: 8px; align-items: center; padding: 6px 14px; border-radius: 999px;
+          border: 1px solid var(--line); background: var(--card); font-size: 13px; color: var(--muted); }
+  .pill b { color: var(--fg); font-weight: 600; }
+  h1 { font-size: clamp(40px, 7vw, 76px); line-height: 1.03; letter-spacing: -.035em; font-weight: 800;
+       margin: 22px auto 18px; max-width: 900px; }
+  h1 span { background: linear-gradient(90deg, #8fb0ff, #c4a8ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: clamp(17px, 2.2vw, 20px); color: var(--muted); max-width: 640px; margin: 0 auto 32px; }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .fine { margin-top: 14px; font-size: 13px; color: var(--muted); }
+
+  /* desktop mockup */
+  .stage { position: relative; margin: 64px auto 0; max-width: 1080px; aspect-ratio: 16/8.2; border-radius: 22px;
+           overflow: hidden; border: 1px solid var(--line);
+           background:
+             radial-gradient(800px 500px at 18% 20%, #2a3b8f 0%, transparent 60%),
+             radial-gradient(700px 500px at 85% 30%, #6a2c91 0%, transparent 60%),
+             radial-gradient(900px 600px at 50% 110%, #c2410c 0%, transparent 55%),
+             linear-gradient(160deg, #0f1430, #1b1033 60%, #2a1414);
+           box-shadow: 0 40px 120px rgba(0,0,0,.55); }
+  .stage::before { content: ""; position: absolute; inset: 0;
+           background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E"); }
+  .menubar { position: absolute; top: 0; left: 0; right: 0; height: 26px; background: rgba(0,0,0,.25);
+             backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); display: flex; align-items: center;
+             justify-content: space-between; padding: 0 14px; font-size: 12px; font-weight: 500; color: rgba(255,255,255,.85); }
+  .menubar .l { display: flex; gap: 16px; }
+  .window { position: absolute; left: 9%; top: 13%; width: 52%; height: 56%; border-radius: 12px;
+            background: rgba(22,22,28,.82); border: 1px solid rgba(255,255,255,.08); box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  .window .bar { height: 28px; display: flex; gap: 7px; align-items: center; padding: 0 11px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .window .bar i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
+  .window .bar i:nth-child(2) { background: #febc2e; } .window .bar i:nth-child(3) { background: #28c840; }
+  .window .lines { padding: 18px; display: grid; gap: 10px; }
+  .window .lines div { height: 9px; border-radius: 5px; background: rgba(255,255,255,.08); }
+  .window2 { left: auto; right: 7%; top: 20%; width: 30%; height: 44%; }
+
+  /* the dock */
+  .dock { position: absolute; left: 50%; bottom: 3.5%; transform: translateX(-50%); display: flex; align-items: center;
+          gap: 6px; padding: 6px; border-radius: 22px;
+          background: rgba(255,255,255,.13);
+          backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6);
+          border: 1px solid rgba(255,255,255,.22);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 10px 40px rgba(0,0,0,.35);
+          font-size: 10px; white-space: nowrap; }
+  .w { height: 46px; padding: 0 8px; display: flex; align-items: center; gap: 7px; color: #fff; }
+  .clock b { display: block; font-size: 15px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+  .sub { color: rgba(255,255,255,.65); font-size: 8.5px; }
+  .ico { width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center; position: relative;
+         background: linear-gradient(180deg, #3a3d46, #1c1e24); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.14), 0 1px 2px rgba(0,0,0,.3);
+         transition: transform .18s ease; transform-origin: bottom; }
+  .ico:hover { transform: scale(1.18); }
+  .ico svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .92; }
+  .ico.run::after { content: ""; position: absolute; bottom: -6px; width: 3px; height: 3px; border-radius: 50%; background: rgba(255,255,255,.8); }
+  .sep { width: 1px; height: 30px; background: rgba(255,255,255,.22); margin: 0 3px; }
+  .agents { display: grid; gap: 2px; font-size: 9px; font-weight: 600; }
+  .agents span { display: flex; align-items: center; gap: 5px; }
+  .agents i { width: 5px; height: 5px; border-radius: 50%; background: #4a8dff; }
+  .agents .done { color: rgba(255,255,255,.6); font-weight: 500; } .agents .done i { background: #34c759; }
+  .art { width: 34px; height: 34px; border-radius: 7px; background: linear-gradient(135deg, #f97316, #db2777); }
+  .ctl { display: flex; gap: 7px; margin-top: 2px; font-size: 8px; opacity: .85; }
+  .cal { text-align: center; line-height: 1; } .cal small { color: #ff453a; font-weight: 700; font-size: 7.5px; } .cal b { display: block; font-size: 17px; font-weight: 500; }
+  .rings { display: flex; gap: 5px; }
+  .ring { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 8.5px; font-weight: 600;
+          background: conic-gradient(var(--c) calc(var(--p) * 1%), rgba(255,255,255,.14) 0); position: relative; }
+  .ring::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: rgba(40,40,52,.92); }
+  .ring span { position: relative; }
+
+  /* sections */
+  section { padding: 110px 0 0; }
+  .eyebrow { font-size: 13px; font-weight: 600; color: #8fb0ff; letter-spacing: .08em; text-transform: uppercase; }
+  h2 { font-size: clamp(30px, 4.2vw, 46px); letter-spacing: -.03em; line-height: 1.1; margin: 10px 0 14px; font-weight: 750; }
+  .sectionlead { color: var(--muted); font-size: 18px; max-width: 620px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 44px; }
+  .card { padding: 24px; border-radius: 18px; border: 1px solid var(--line); background: var(--card); }
+  .card .ic { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 16px;
+              background: linear-gradient(135deg, rgba(91,140,255,.25), rgba(139,92,246,.25)); }
+  .card .ic svg { width: 20px; height: 20px; stroke: #c9d6ff; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .card h3 { font-size: 17px; font-weight: 650; margin-bottom: 6px; letter-spacing: -.01em; }
+  .card p { color: var(--muted); font-size: 14.5px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 30px; }
+  .chip { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: 14px; color: #d6d9e0; }
+
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 40px; counter-reset: s; }
+  .step { padding: 24px; border-radius: 18px; border: 1px solid var(--line); background: var(--card); }
+  .step::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 30px; height: 30px;
+                  border-radius: 50%; background: var(--fg); color: #0b0c10; font-weight: 700; font-size: 14px; margin-bottom: 14px; }
+  .step h3 { font-size: 16px; margin-bottom: 6px; }
+  .step p { color: var(--muted); font-size: 14.5px; }
+  code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; background: rgba(255,255,255,.07);
+         padding: 2px 6px; border-radius: 6px; color: #dfe4ee; word-break: break-all; }
+
+  .final { margin: 120px 0 0; padding: 64px 24px; text-align: center; border-radius: 28px; border: 1px solid var(--line);
+           background: radial-gradient(500px 220px at 50% 0%, rgba(91,140,255,.22), transparent 70%), var(--card); }
+  .final img { width: 84px; height: 84px; margin-bottom: 18px; }
+  footer { padding: 48px 0 56px; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  footer a:hover { color: var(--fg); }
+
+  @media (max-width: 860px) {
+    .grid, .steps { grid-template-columns: 1fr; }
+    .navlinks { display: none; }
+    .stage { aspect-ratio: auto; height: 300px; }
+    .window2 { display: none; }
+    .window { width: 80%; left: 10%; }
+    .dock { transform: translateX(-50%) scale(.62); transform-origin: bottom center; }
+    .dock .hide-sm { display: none; }
+    section { padding-top: 80px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="/icon.png" alt="">Pier</a>
+    <div class="navlinks">
+      <a href="#features">Features</a>
+      <a href="#widgets">Widgets</a>
+      <a href="#install">Installation</a>
+      <a href="https://github.com/LucaMxlli/pier">GitHub</a>
+    </div>
+    <a class="btn btn-primary" href="https://github.com/LucaMxlli/pier/releases/latest/download/Pier.dmg">Download</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="glow"></div>
+  <div class="wrap" style="position:relative">
+    <span class="pill"><b>Neu</b> Version 0.1 · kostenlos · macOS 14+</span>
+    <h1>Dein Dock.<br><span>Nur lebendiger.</span></h1>
+    <p class="lead">Pier ersetzt das macOS-Dock: deine Apps wie gewohnt, dazu Live-Widgets für Musik, Termine, Wetter, System und deine laufenden KI-Agents. In echtem Liquid Glass, so klein wie das Original.</p>
+    <div class="cta">
+      <a class="btn btn-primary btn-lg" href="https://github.com/LucaMxlli/pier/releases/latest/download/Pier.dmg">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.18-1.73-1.35-.14-2.64.8-3.33.8-.69 0-1.74-.78-2.87-.76-1.47.02-2.83.86-3.59 2.17-1.54 2.66-.39 6.6 1.1 8.76.73 1.06 1.6 2.24 2.73 2.2 1.1-.04 1.51-.71 2.84-.71 1.32 0 1.7.71 2.86.69 1.18-.02 1.93-1.07 2.65-2.13.84-1.22 1.18-2.41 1.2-2.47-.03-.01-2.3-.88-2.3-3.5zM14.2 6.13c.6-.73 1.01-1.75.9-2.76-.87.04-1.92.58-2.54 1.3-.56.64-1.05 1.67-.92 2.66.97.07 1.96-.49 2.56-1.2z"/></svg>
+        Für macOS laden
+      </a>
+      <a class="btn btn-ghost btn-lg" href="https://github.com/LucaMxlli/pier">Quellcode ansehen</a>
+    </div>
+    <p class="fine">Apple Silicon · Kein Abo, kein Konto, keine Tracker</p>
+
+    <div class="stage" aria-label="Pier auf einem Mac-Schreibtisch">
+      <div class="menubar"><div class="l"><b></b><b>Finder</b><span>Ablage</span><span>Bearbeiten</span><span>Darstellung</span></div><span>Do. 31. Dez. 16:24</span></div>
+      <div class="window"><div class="bar"><i></i><i></i><i></i></div><div class="lines"><div style="width:70%"></div><div></div><div style="width:85%"></div><div style="width:55%"></div><div style="width:78%"></div></div></div>
+      <div class="window window2"><div class="bar"><i></i><i></i><i></i></div><div class="lines"><div style="width:60%"></div><div></div><div style="width:80%"></div></div></div>
+
+      <div class="dock">
+        <div class="w clock"><div><b>16:24</b><span class="sub">Do. 31. Dez.</span></div></div>
+        <div class="w hide-sm"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9cc3ff" stroke-width="2"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z"/></svg><div><b style="font-size:13px">7°</b><div class="sub">Wien</div></div></div>
+        <div class="ico run"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg></div>
+        <div class="ico run"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16"/></svg></div>
+        <div class="ico run"><svg viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12 17h7"/></svg></div>
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M5 5h14v10H9l-4 4z"/></svg></div>
+        <div class="ico run hide-sm"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></div>
+        <div class="sep"></div>
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></div>
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7zM9 7V4h6v3M4 7h16"/></svg></div>
+        <div class="w agents">
+          <span><i></i>Landing Page bauen</span>
+          <span><i></i>Tests reparieren</span>
+          <span class="done"><i></i>Rechnungen exportieren</span>
+        </div>
+        <div class="w hide-sm"><div class="art"></div><div><b style="font-size:10.5px">Midnight Drive</b><div class="sub">Neon Coast</div><div class="ctl">⏮ ⏸ ⏭</div></div></div>
+        <div class="w hide-sm"><div class="cal"><small>DO</small><b>31</b></div><div><b style="font-size:10.5px">Silvester</b><div class="sub">ganztägig</div></div></div>
+        <div class="w rings hide-sm">
+          <div class="ring" style="--p:24;--c:#34c759"><span>24</span></div>
+          <div class="ring" style="--p:58;--c:#ff9f0a"><span>58</span></div>
+          <div class="ring" style="--p:81;--c:#0a84ff"><span>81</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section id="features">
+  <div class="wrap">
+    <div class="eyebrow">Warum Pier</div>
+    <h2>Alles, was du siehst, wenn du nach unten schaust.</h2>
+    <p class="sectionlead">Pier sieht aus und verhält sich wie dein Dock, aber es zeigt dir zusätzlich, was gerade passiert.</p>
+    <div class="grid">
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="14" width="18" height="6" rx="3"/><path d="M7 10V6M12 10V4M17 10V7"/></svg></div><h3>Ersetzt das Dock</h3><p>Übernimmt deine Apps und Ordner aus dem macOS-Dock, zeigt laufende Apps und den Papierkorb, blendet sich automatisch aus.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 14c1.5 2 6.5 2 8 0"/></svg></div><h3>Echtes Liquid Glass</h3><p>Nutzt dasselbe Glas wie macOS selbst. Klein, clean und in Hell- und Dunkelmodus zuhause.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg></div><h3>KI-Agents im Blick</h3><p>Sieh auf einen Blick, welche Agents in T3 Code gerade arbeiten, warten oder fertig sind. Ein Klick springt direkt in den Thread.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="8" cy="17" r="3"/><circle cx="18" cy="15" r="3"/><path d="M11 17V5l10-2v12"/></svg></div><h3>Musik ohne App-Wechsel</h3><p>Spotify und Apple Music mit Cover, Titel und Steuerung. Läuft nichts, verschwindet das Widget.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><h3>Dein Tag, kompakt</h3><p>Nächster Termin, Wetter, Uhrzeit und ein Pomodoro-Timer, ohne ein Fenster zu öffnen.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h7"/></svg></div><h3>Deins, nicht unseres</h3><p>Widgets per Rechtsklick ein- und ausblenden, Profile für Arbeit und Fokus. Alles bleibt lokal auf deinem Mac.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="widgets">
+  <div class="wrap">
+    <div class="eyebrow">Widgets</div>
+    <h2>Nimm nur, was du brauchst.</h2>
+    <p class="sectionlead">19 Widgets, jedes per Rechtsklick an- und abschaltbar.</p>
+    <div class="chips">
+      <span class="chip">Uhr & Datum</span><span class="chip">Wetter</span><span class="chip">Apps & Ordner</span><span class="chip">T3 Agents</span>
+      <span class="chip">Musik & Spotify</span><span class="chip">Termine</span><span class="chip">Erinnerungen</span><span class="chip">CPU · RAM · SSD</span>
+      <span class="chip">Akku</span><span class="chip">Pomodoro</span><span class="chip">Wasser trinken</span><span class="chip">Tag/Monat/Jahr</span>
+      <span class="chip">Notiz</span><span class="chip">Suche</span><span class="chip">Zwischenablage</span><span class="chip">Schalter</span>
+      <span class="chip">Datei-Ablage</span><span class="chip">Farbpipette</span><span class="chip">Bildschirmfoto</span>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <div class="eyebrow">Installation</div>
+    <h2>In einer Minute eingerichtet.</h2>
+    <p class="sectionlead">Pier ist noch nicht von Apple notarisiert. Beim ersten Start fragt macOS deshalb einmal nach.</p>
+    <div class="steps">
+      <div class="step"><h3>Laden & ziehen</h3><p>DMG öffnen und Pier in den Ordner „Programme“ ziehen.</p></div>
+      <div class="step"><h3>Einmal erlauben</h3><p>Pier öffnen. Blockiert macOS den Start: <b>Systemeinstellungen → Datenschutz & Sicherheit → „Trotzdem öffnen“</b>. Alternativ im Terminal: <code>xattr -dr com.apple.quarantine /Applications/Pier.app</code></p></div>
+      <div class="step"><h3>Dock ersetzen</h3><p>Pier sitzt unten über dem Dock. Wer das macOS-Dock ganz loswerden will: Einstellungen → Allgemein → „macOS-Dock ersetzen“.</p></div>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="final">
+    <img src="/icon.png" alt="Pier App-Icon">
+    <h2>Probier's aus. Es ist kostenlos.</h2>
+    <p class="sectionlead" style="margin:0 auto 28px">Gefällt's dir nicht, beendest du Pier und dein normales Dock ist sofort wieder da.</p>
+    <a class="btn btn-primary btn-lg" href="https://github.com/LucaMxlli/pier/releases/latest/download/Pier.dmg">Pier für macOS laden</a>
+  </div>
+  <footer>
+    <span>© 2026 Pier</span>
+    <span><a href="https://github.com/LucaMxlli/pier">GitHub</a> · <a href="https://github.com/LucaMxlli/pier/issues">Feedback</a></span>
+  </footer>
+</div>
+
+</body>
+</html>
