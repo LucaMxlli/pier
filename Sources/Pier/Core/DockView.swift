@@ -222,14 +222,47 @@ struct Tile<Content: View>: View {
     }
 }
 
+/// Hand cursor for a background app. The frontmost app (often Electron) resets the cursor on every
+/// mouse move, so while the pointer is over something clickable Pier re-applies it after each move.
+@MainActor
+enum HandCursor {
+    private static var count = 0
+    private static var monitors: [Any] = []
+
+    static func hover(_ inside: Bool) {
+        count = max(0, count + (inside ? 1 : -1))
+        install()
+        apply()
+    }
+
+    private static func apply() {
+        // Deferred so it lands after enter/exit pairs and after the other app's own cursor update.
+        DispatchQueue.main.async { (count > 0 ? NSCursor.pointingHand : NSCursor.arrow).set() }
+    }
+
+    private static func install() {
+        guard monitors.isEmpty else { return }
+        let types: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseUp]
+        if let g = NSEvent.addGlobalMonitorForEvents(matching: types, handler: { _ in
+            MainActor.assumeIsolated { if count > 0 { apply() } }
+        }) { monitors.append(g) }
+        if let l = NSEvent.addLocalMonitorForEvents(matching: types, handler: { e in
+            MainActor.assumeIsolated { if count > 0 { apply() } }
+            return e
+        }) { monitors.append(l) }
+    }
+}
+
 private struct Clickable: ViewModifier {
+    @State private var inside = false
     func body(content: Content) -> some View {
-        if #available(macOS 15.0, *) {
-            // Native cursor region, like AppKit cursor rects: no fighting with the hosting view.
-            content.pointerStyle(.link)
-        } else {
-            content.onHover { inside in (inside ? NSCursor.pointingHand : NSCursor.arrow).set() }
-        }
+        content
+            .onHover { now in
+                guard now != inside else { return }
+                inside = now
+                HandCursor.hover(now)
+            }
+            .onDisappear { if inside { inside = false; HandCursor.hover(false) } }
     }
 }
 
