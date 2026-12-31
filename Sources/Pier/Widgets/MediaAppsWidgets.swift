@@ -258,7 +258,8 @@ struct StackGridItem: View {
                 .fill(Color.primary.opacity(hover ? 0.1 : 0))
         )
         .contentShape(Rectangle())
-        .onHover { hover = $0; (hover ? NSCursor.pointingHand : NSCursor.arrow).set() }
+        .onHover { hover = $0 }
+        .clickable()
         .onTapGesture { NSWorkspace.shared.open(url); close() }
         .onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
         .contextMenu {

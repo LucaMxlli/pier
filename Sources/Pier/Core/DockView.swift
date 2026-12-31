@@ -222,12 +222,40 @@ struct Tile<Content: View>: View {
     }
 }
 
-extension View {
-    /// Pointing-hand cursor while hovering. Uses set() rather than push/pop, which can get unbalanced
-    /// when the dock hides under the pointer.
-    func clickable() -> some View {
-        onHover { inside in (inside ? NSCursor.pointingHand : NSCursor.arrow).set() }
+/// Counts hovered clickable areas and sets the cursor once per run-loop turn, so moving from one
+/// clickable row to the next never flashes the arrow in between.
+@MainActor
+enum HandCursor {
+    private static var count = 0
+    private static var scheduled = false
+
+    static func hover(_ inside: Bool) {
+        count = max(0, count + (inside ? 1 : -1))
+        guard !scheduled else { return }
+        scheduled = true
+        DispatchQueue.main.async {
+            scheduled = false
+            (count > 0 ? NSCursor.pointingHand : NSCursor.arrow).set()
+        }
     }
+}
+
+private struct Clickable: ViewModifier {
+    @State private var inside = false
+    func body(content: Content) -> some View {
+        content
+            .onHover { now in
+                guard now != inside else { return }
+                inside = now
+                HandCursor.hover(now)
+            }
+            .onDisappear { if inside { inside = false; HandCursor.hover(false) } }
+    }
+}
+
+extension View {
+    /// Pointing-hand cursor while hovering.
+    func clickable() -> some View { modifier(Clickable()) }
 }
 
 struct Ring: View {

@@ -241,9 +241,10 @@ struct T3AgentsWidget: View {
         let shown = Array(all.prefix(all.count > 3 ? 2 : 3))
         let icon = (h - 22).rounded()
         return HStack(spacing: 6) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 0) {
                 ForEach(shown) { r in
                     AgentRow(run: r)
+                        .padding(.vertical, 1)
                         .contentShape(Rectangle())
                         .clickable()
                         .onTapGesture { t3.openThread(r.threadID) }
