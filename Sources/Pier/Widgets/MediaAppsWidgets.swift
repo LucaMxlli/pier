@@ -169,10 +169,10 @@ struct NowPlayingWidget: View {
     @Environment(\.dockStyle) private var style
 
     var body: some View {
-        Group {
+        // Nothing playing: the widget takes no space at all.
+        if np.player != nil {
             if compact { compactBody } else { full }
         }
-        .onAppear { np.start() }
     }
 
     private var compactBody: some View {

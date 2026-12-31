@@ -46,6 +46,14 @@ final class DockController {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.relayout() }
             .store(in: &bag)
+        // Widgets that appear/disappear on their own (music) change the dock width.
+        NowPlayingService.shared.$player
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                DispatchQueue.main.async { self?.relayout() }
+            }
+            .store(in: &bag)
         NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)
             .sink { [weak self] _ in self?.menuOpen = true }
             .store(in: &bag)
