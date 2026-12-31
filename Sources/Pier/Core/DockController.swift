@@ -86,6 +86,26 @@ final class DockController {
         // Content (weather, apps) loads async and can change the size.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.relayout() }
 
+        // Debug: --snapshot-stack /path.png renders the Downloads popover content and quits.
+        if let i = CommandLine.arguments.firstIndex(of: "--snapshot-stack"), i + 1 < CommandLine.arguments.count {
+            let out = CommandLine.arguments[i + 1]
+            let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+            let v = NSHostingView(rootView: StackGrid(folder: downloads, close: {}).background(Color(white: 0.15)).environment(\.colorScheme, .dark))
+            v.frame = NSRect(origin: .zero, size: v.fittingSize)
+            let w = NSWindow(contentRect: v.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            w.contentView = v
+            w.orderBack(nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                v.frame = NSRect(origin: .zero, size: v.fittingSize)
+                if let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                    v.cacheDisplay(in: v.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: out))
+                }
+                FileHandle.standardError.write("stack \(v.bounds.size)\n".data(using: .utf8)!)
+                exit(0)
+            }
+        }
+
         // Debug: --snapshot /path.png renders the dock into a PNG and quits.
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
             let out = CommandLine.arguments[i + 1]

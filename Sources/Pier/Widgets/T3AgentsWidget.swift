@@ -89,6 +89,20 @@ final class T3AgentsService: ObservableObject {
         return out
     }
 
+    private lazy var environmentID: String? = {
+        let path = NSHomeDirectory() + "/.t3/userdata/environment-id"
+        return (try? String(contentsOfFile: path, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }()
+
+    /// Jumps straight into the thread via T3's deep link (t3code://threads/<env>/<thread>).
+    func openThread(_ threadID: String) {
+        guard let env = environmentID, !env.isEmpty,
+              let e = env.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+              let t = threadID.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+              let url = URL(string: "t3code://threads/\(e)/\(t)") else { openT3(); return }
+        NSWorkspace.shared.open(url)
+    }
+
     func openT3() {
         let candidates = ["/Applications/T3 Code (Beta).app", "/Applications/T3 Code.app"]
         if let path = candidates.first(where: { FileManager.default.fileExists(atPath: $0) }) {
@@ -109,11 +123,7 @@ struct AgentRow: View {
                     .font(.system(size: 10.5, weight: run.isActive ? .semibold : .regular))
                     .foregroundStyle(run.isActive ? .primary : .secondary)
                     .lineLimit(1)
-                Spacer(minLength: 2)
-                Text(time(now: ctx.date))
-                    .font(.system(size: 9))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
             }
         }
         .help("\(run.title) – \(label)")
@@ -231,29 +241,21 @@ struct T3AgentsWidget: View {
         let shown = Array(all.prefix(all.count > 3 ? 2 : 3))
         let icon = (h - 22).rounded()
         return HStack(spacing: 6) {
-            Group {
-                if let p = Self.appPath {
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: p)).resizable().interpolation(.high)
-                } else {
-                    Image(systemName: "sparkles").font(.system(size: icon * 0.5))
-                }
-            }
-            .frame(width: icon, height: icon)
-            .contentShape(Rectangle())
-            .onTapGesture { show.toggle() }
-            .help("Alle Agents anzeigen")
-
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(shown) { r in AgentRow(run: r) }
+                ForEach(shown) { r in
+                    AgentRow(run: r)
+                        .contentShape(Rectangle())
+                        .onTapGesture { t3.openThread(r.threadID) }
+                }
                 if all.count > shown.count {
                     Text("+\(all.count - shown.count) weitere")
                         .font(.system(size: 9))
                         .foregroundStyle(.secondary)
+                        .contentShape(Rectangle())
+                        .onTapGesture { show.toggle() }
                 }
             }
             .frame(width: 170, alignment: .leading)
-            .contentShape(Rectangle())
-            .onTapGesture { show.toggle() }
         }
         .padding(.horizontal, 4)
         .frame(height: h)
@@ -300,7 +302,7 @@ struct T3AgentsWidget: View {
                 }
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .contentShape(Rectangle())
-                .onTapGesture { t3.openT3(); show = false }
+                .onTapGesture { t3.openThread(r.threadID); show = false }
             }
         }
         .frame(width: 340)

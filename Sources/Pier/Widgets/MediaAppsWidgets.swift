@@ -214,7 +214,8 @@ struct StackGrid: View {
                 .frame(height: min(400, rows * 94 + 20))
             }
         }
-        .frame(width: 350)
+        // Fixed size: popovers from a non-activating panel otherwise collapse the grid.
+        .frame(width: 350, height: files.isEmpty ? 90 : min(450, CGFloat((files.count + 3) / 4) * 94 + 70))
         .onAppear { files = newestFiles(in: folder, limit: 40) }
     }
 }
