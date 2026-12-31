@@ -228,6 +228,7 @@ struct ClipboardWidget: View {
             }
         }
         .onTapGesture { show.toggle() }
+        .onReceive(NotificationCenter.default.publisher(for: .pierDismissPopovers)) { _ in show = false }
         .popover(isPresented: $show, arrowEdge: .top) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {

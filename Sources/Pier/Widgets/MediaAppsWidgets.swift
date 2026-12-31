@@ -55,6 +55,43 @@ struct AppsWidget: View {
     }
 }
 
+/// Dark folder tile matching the dark app-icon style (Finder's folder icons ignore it and use the accent colour).
+struct FolderIcon: View {
+    let path: String
+    let size: CGFloat
+
+    private var symbol: String {
+        let home = NSHomeDirectory()
+        switch path {
+        case home + "/Downloads": return "arrow.down.circle"
+        case home + "/Desktop": return "menubar.dock.rectangle"
+        case home + "/Documents": return "doc.text"
+        case home + "/Pictures": return "photo"
+        case home + "/Music": return "music.note"
+        case home + "/Movies": return "film"
+        case home: return "house"
+        case "/Applications": return "square.grid.2x2"
+        default: return "folder"
+        }
+    }
+
+    var body: some View {
+        // App icons have ~10% transparent margin; match it so sizes line up.
+        let inner = size * 0.82
+        ZStack {
+            RoundedRectangle(cornerRadius: inner * 0.225, style: .continuous)
+                .fill(LinearGradient(colors: [Color(white: 0.24), Color(white: 0.11)], startPoint: .top, endPoint: .bottom))
+            RoundedRectangle(cornerRadius: inner * 0.225, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75)
+            Image(systemName: symbol)
+                .font(.system(size: inner * 0.44, weight: .medium))
+                .foregroundStyle(Color.white.opacity(0.88))
+        }
+        .frame(width: inner, height: inner)
+        .shadow(color: .black.opacity(0.25), radius: 1.5, y: 1)
+    }
+}
+
 struct DockDivider: View {
     @Environment(\.dockScale) private var s
     var body: some View {
@@ -120,12 +157,20 @@ struct AppIcon: View {
     @State private var hover = false
     @State private var bounce = false
 
-    var body: some View {
-        let url = URL(fileURLWithPath: path)
-        VStack(spacing: 2) {
+    @ViewBuilder private var iconView: some View {
+        if path.hasSuffix(".app") {
             Image(nsImage: NSWorkspace.shared.icon(forFile: path))
                 .resizable()
                 .interpolation(.high)
+        } else {
+            FolderIcon(path: path, size: size)
+        }
+    }
+
+    var body: some View {
+        let url = URL(fileURLWithPath: path)
+        VStack(spacing: 2) {
+            iconView
                 .frame(width: size, height: size)
                 .scaleEffect(hover ? 1.08 : 1, anchor: .bottom)
                 .offset(y: bounce ? -6 : 0)

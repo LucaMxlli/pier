@@ -134,6 +134,7 @@ struct T3AgentsWidget: View {
             withAnimation(.easeInOut(duration: 1).repeatForever()) { pulse = true }
         }
         .onTapGesture { show.toggle() }
+        .onReceive(NotificationCenter.default.publisher(for: .pierDismissPopovers)) { _ in show = false }
         .popover(isPresented: $show, arrowEdge: .top) { list }
     }
 

@@ -23,14 +23,26 @@ final class DockPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// Transparent margin around the dock so the SwiftUI shadow is not clipped.
-let dockShadowPad: CGFloat = 18
+extension Notification.Name {
+    /// Posted on a click outside Pier: popovers listen and close.
+    static let pierDismissPopovers = Notification.Name("pierDismissPopovers")
+}
+
+/// On macOS 26+ the glass styles use the system's NSGlassEffectView as the window content.
+func usesSystemGlass(_ a: Appearance) -> Bool {
+    if #available(macOS 26.0, *) { return a.style.isGlass }
+    return false
+}
+
+/// Transparent margin around the dock so a SwiftUI-drawn shadow is not clipped (not needed for system glass).
+func dockPad(_ a: Appearance) -> CGFloat { usesSystemGlass(a) ? 0 : 18 }
 
 @MainActor
 final class DockController {
     static let shared = DockController()
     private(set) var panel: DockPanel?
     private var hosting: NSHostingView<DockView>?
+    private var glass: NSView?
     private var bag = Set<AnyCancellable>()
     var isDragging = false
 
@@ -54,6 +66,11 @@ final class DockController {
                 DispatchQueue.main.async { self?.relayout() }
             }
             .store(in: &bag)
+        // Pier never becomes the active app, so transient popovers don't see clicks elsewhere.
+        // A global monitor only fires for clicks in other apps, which is exactly "outside".
+        NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { _ in
+            NotificationCenter.default.post(name: .pierDismissPopovers, object: nil)
+        }
         NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)
             .sink { [weak self] _ in self?.menuOpen = true }
             .store(in: &bag)
@@ -116,7 +133,8 @@ final class DockController {
         // With auto-hide Pier sits on the screen edge itself, like the macOS Dock.
         let area = autoHideActive ? screen.frame : screen.visibleFrame
         let vf = a.position == .top ? screen.visibleFrame : area
-        let pad = dockShadowPad
+        installContainer(for: a, height: size.height)
+        let pad = dockPad(a)
 
         func x() -> CGFloat {
             switch a.alignment {
@@ -160,6 +178,22 @@ final class DockController {
         if !panel.isVisible { panel.orderFrontRegardless() }
     }
 
+    /// Puts the SwiftUI content inside the system glass view, or directly into the window.
+    private func installContainer(for a: Appearance, height: CGFloat) {
+        guard let panel, let hosting else { return }
+        if #available(macOS 26.0, *), usesSystemGlass(a) {
+            let g = (glass as? NSGlassEffectView) ?? NSGlassEffectView()
+            glass = g
+            g.style = a.style == .clearGlass ? .clear : .regular
+            g.cornerRadius = min(a.cornerRadius * a.tileSize / baseTile, height / 2)
+            if g.contentView !== hosting { g.contentView = hosting }
+            if panel.contentView !== g { panel.contentView = g }
+        } else if panel.contentView !== hosting {
+            if #available(macOS 26.0, *) { (glass as? NSGlassEffectView)?.contentView = nil }
+            panel.contentView = hosting
+        }
+    }
+
     private func startMouseWatch() {
         guard hideTask == nil else { return }
         hideTask = Task { [weak self] in
@@ -181,7 +215,7 @@ final class DockController {
         guard !screens.isEmpty else { return }
         let screen = screens[min(max(a.screenIndex, 0), screens.count - 1)]
         let f = screen.frame
-        let dock = shownFrame.insetBy(dx: dockShadowPad, dy: dockShadowPad)
+        let dock = shownFrame.insetBy(dx: dockPad(a), dy: dockPad(a))
 
         if !revealed {
             let atEdge = a.position == .top ? m.y >= f.maxY - 2 : m.y <= f.minY + 2

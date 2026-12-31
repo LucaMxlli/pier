@@ -51,9 +51,9 @@ struct DockView: View {
         .padding(pad)
 
         Group {
-            if #available(macOS 26.0, *), a.style.isGlass {
-                // Same AppKit glass the system Dock uses.
-                content.background(SystemGlass(clear: a.style == .clearGlass, radius: radius))
+            if usesSystemGlass(a) {
+                // The window itself is an NSGlassEffectView (see DockController); no own background.
+                content
             } else {
                 content
                     .background(DockBackground(appearance: a))
@@ -63,7 +63,7 @@ struct DockView: View {
             }
         }
         .contextMenu { DockContextMenu() }
-        .padding(dockShadowPad)
+        .padding(dockPad(a))
         .fixedSize()
         .environment(\.dockScale, s)
         .environment(\.dockCompact, compact)
