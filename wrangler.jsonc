@@ -1,0 +1,6 @@
+{
+  // Landing page: static files from ./site served by Cloudflare Workers.
+  "name": "pier-dock",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./site" }
+}

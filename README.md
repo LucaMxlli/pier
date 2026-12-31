@@ -2,7 +2,7 @@
 
 Natives macOS-Dock mit Live-Widgets (SwiftUI, macOS 14+, Apple Silicon). Ersetzt auf Wunsch das Systemdock.
 
-**Download:** [Neueste Version (DMG)](https://github.com/LucaMxlli/pier/releases/latest/download/Pier.dmg) · [Website](https://pier-dock.pages.dev)
+**Download:** [Neueste Version (DMG)](https://github.com/LucaMxlli/pier/releases/latest/download/Pier.dmg) · [Website](https://pier-dock.simpliserv.workers.dev)
 
 **Widgets:** Uhr, Wetter (Open-Meteo), Apps & Ordner mit laufenden Apps, Downloads-Stapel und Papierkorb,
 T3 Agents, Musik/Spotify, Termine, Erinnerungen, System (CPU/RAM/SSD), Akku, Pomodoro, Wasser,
@@ -24,6 +24,6 @@ DMG öffnen, Pier nach „Programme“ ziehen. Pier ist nicht notarisiert: beim 
 ./scripts/make-dmg.sh       # -> build/Pier.dmg
 ```
 
-Website: `site/` (Cloudflare Pages, Projekt `pier-dock`).
+Website: `site/`, deploy mit `npx wrangler deploy` (Cloudflare Workers, `pier-dock`).
 
 Debug: `Pier --snapshot /tmp/dock.png` rendert das Dock als PNG.
