@@ -176,7 +176,15 @@ final class DockController {
         }
 
         // Keep it open while the pointer is over it, a popover/menu is open, or someone types into it.
-        let hot = dock.insetBy(dx: -2, dy: -2)
+        // The strip between dock and screen edge counts as "on the dock", otherwise the
+        // edge trigger and the hide check fight each other.
+        var hot = dock.insetBy(dx: -2, dy: -2)
+        let edgeX = dock.minX - 20, edgeW = dock.width + 40
+        if a.position == .top {
+            hot = hot.union(NSRect(x: edgeX, y: hot.maxY, width: edgeW, height: f.maxY - hot.maxY + 2))
+        } else {
+            hot = hot.union(NSRect(x: edgeX, y: f.minY - 2, width: edgeW, height: hot.minY - f.minY + 2))
+        }
         let popoverOpen = NSApp.windows.contains { $0.isVisible && $0 !== panel && $0.className.contains("Popover") }
         let typing = panel.isKeyWindow && panel.firstResponder is NSTextView
         if hot.contains(m) || popoverOpen || typing {
