@@ -165,6 +165,7 @@ struct NowPlayingWidget: View {
     @ObservedObject var np = NowPlayingService.shared
     @Environment(\.dockScale) private var s
     @Environment(\.dockCompact) private var compact
+    @Environment(\.dockStyle) private var style
 
     var body: some View {
         Group {
@@ -199,7 +200,7 @@ struct NowPlayingWidget: View {
         .padding(5)
         .frame(height: h)
         .background(
-            RoundedRectangle(cornerRadius: h * 0.3, style: .continuous).fill(Color.primary.opacity(0.05))
+            RoundedRectangle(cornerRadius: h * 0.3, style: .continuous).fill(Color.primary.opacity(style.isGlass ? 0 : 0.05))
         )
     }
 

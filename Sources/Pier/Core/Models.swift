@@ -3,12 +3,14 @@ import SwiftUI
 
 enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     case clock, weather, apps, nowPlaying, calendar, reminders, systemStats, battery
+    case t3Agents
     case pomodoro, water, progress, notes, search, clipboard, toggles, shelf, colorPicker, screenshot
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .t3Agents: "T3 Agents"
         case .clock: "Uhr & Datum"
         case .weather: "Wetter"
         case .apps: "Apps & Ordner"
@@ -32,6 +34,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
+        case .t3Agents: "Welche T3-Code-Agents gerade arbeiten"
         case .clock: "Uhrzeit, Wochentag und Datum"
         case .weather: "Aktuelles Wetter und 3 Tage Vorschau (Open-Meteo)"
         case .apps: "Lieblings-Apps und Ordner, mit Laufanzeige"
@@ -55,6 +58,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .t3Agents: "sparkles"
         case .clock: "clock"
         case .weather: "cloud.sun"
         case .apps: "square.grid.2x2"
@@ -84,11 +88,13 @@ struct WidgetConfig: Codable, Identifiable, Hashable {
 }
 
 enum DockStyle: String, Codable, CaseIterable, Identifiable {
-    case glass, dark, light, tinted
+    case glass, clearGlass, dark, light, tinted
     var id: String { rawValue }
+    var isGlass: Bool { self == .glass || self == .clearGlass }
     var title: String {
         switch self {
         case .glass: "Glas"
+        case .clearGlass: "Glas klar"
         case .dark: "Dunkel"
         case .light: "Hell"
         case .tinted: "Farbig"

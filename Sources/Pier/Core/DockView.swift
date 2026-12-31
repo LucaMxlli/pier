@@ -51,8 +51,9 @@ struct DockView: View {
         .padding(pad)
 
         Group {
-            if #available(macOS 26.0, *), a.style == .glass {
-                content.glassEffect(.regular, in: shape)
+            if #available(macOS 26.0, *), a.style.isGlass {
+                // Same AppKit glass the system Dock uses.
+                content.background(SystemGlass(clear: a.style == .clearGlass, radius: radius))
             } else {
                 content
                     .background(DockBackground(appearance: a))
@@ -78,7 +79,7 @@ private struct SchemeOverride: ViewModifier {
     let style: DockStyle
     func body(content: Content) -> some View {
         switch style {
-        case .glass: content
+        case .glass, .clearGlass: content
         case .light: content.environment(\.colorScheme, .light)
         case .dark, .tinted: content.environment(\.colorScheme, .dark)
         }
@@ -104,7 +105,7 @@ struct DockBackground: View {
     let appearance: Appearance
     var body: some View {
         switch appearance.style {
-        case .glass:
+        case .glass, .clearGlass:
             VisualEffect(material: .hudWindow)
         case .dark:
             Color(white: 0.09).opacity(0.94)
@@ -117,6 +118,22 @@ struct DockBackground: View {
                                startPoint: .topLeading, endPoint: .bottomTrailing)
             }
         }
+    }
+}
+
+@available(macOS 26.0, *)
+struct SystemGlass: NSViewRepresentable {
+    var clear: Bool
+    var radius: CGFloat
+    func makeNSView(context: Context) -> NSGlassEffectView {
+        let v = NSGlassEffectView()
+        update(v)
+        return v
+    }
+    func updateNSView(_ v: NSGlassEffectView, context: Context) { update(v) }
+    private func update(_ v: NSGlassEffectView) {
+        v.style = clear ? .clear : .regular
+        v.cornerRadius = radius
     }
 }
 
@@ -175,17 +192,19 @@ struct Tile<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @Environment(\.dockScale) private var s
     @Environment(\.dockCompact) private var compact
+    @Environment(\.dockStyle) private var style
     @State private var hover = false
 
     var body: some View {
         let h = baseTile * s
+        let rest = style.isGlass ? 0.0 : 0.05
         content()
             .padding(.horizontal, compact ? 8 : inset * s)
             .padding(.vertical, compact ? 5 : inset * s)
             .frame(width: h * units, height: h)
             .background(
                 RoundedRectangle(cornerRadius: compact ? h * 0.3 : 18 * s, style: .continuous)
-                    .fill(Color.primary.opacity(hover ? 0.1 : 0.05))
+                    .fill(Color.primary.opacity(hover ? 0.08 : rest))
             )
             .clipped()
             .animation(.easeOut(duration: 0.15), value: hover)
@@ -246,6 +265,7 @@ struct WidgetHost: View {
         case .calendar: CalendarWidget()
         case .reminders: RemindersWidget()
         case .systemStats: SystemStatsWidget()
+        case .t3Agents: T3AgentsWidget()
         case .battery: BatteryWidget()
         case .pomodoro: PomodoroWidget()
         case .water: WaterWidget()

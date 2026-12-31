@@ -150,7 +150,7 @@ final class DockController {
         hideTask = Task { [weak self] in
             while !Task.isCancelled {
                 self?.checkMouse()
-                try? await Task.sleep(for: .milliseconds(60))
+                try? await Task.sleep(for: .milliseconds(40))
             }
         }
     }
@@ -176,7 +176,7 @@ final class DockController {
         }
 
         // Keep it open while the pointer is over it, a popover/menu is open, or someone types into it.
-        let hot = dock.insetBy(dx: -12, dy: -14)
+        let hot = dock.insetBy(dx: -2, dy: -2)
         let popoverOpen = NSApp.windows.contains { $0.isVisible && $0 !== panel && $0.className.contains("Popover") }
         let typing = panel.isKeyWindow && panel.firstResponder is NSTextView
         if hot.contains(m) || popoverOpen || typing {
@@ -184,7 +184,7 @@ final class DockController {
             return
         }
         if leftAt == nil { leftAt = Date() }
-        if let t = leftAt, Date().timeIntervalSince(t) > 0.35 {
+        if let t = leftAt, Date().timeIntervalSince(t) > 0.08 {
             leftAt = nil
             setRevealed(false)
         }
@@ -194,7 +194,7 @@ final class DockController {
         guard let panel, show != revealed else { return }
         revealed = show
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = show ? 0.22 : 0.28
+            ctx.duration = show ? 0.2 : 0.16
             ctx.timingFunction = CAMediaTimingFunction(name: show ? .easeOut : .easeIn)
             panel.animator().setFrame(show ? shownFrame : hiddenFrame, display: true)
         }

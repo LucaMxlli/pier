@@ -45,7 +45,7 @@ final class Store: ObservableObject {
         } else {
             let apps = Store.defaultPinned()
             let main = Profile.make(name: "Standard",
-                                    enabled: [.clock, .weather, .apps, .nowPlaying, .calendar, .systemStats, .pomodoro],
+                                    enabled: [.clock, .weather, .apps, .t3Agents, .nowPlaying, .calendar, .systemStats, .pomodoro],
                                     pinned: apps)
             var focus = Profile.make(name: "Fokus",
                                      enabled: [.clock, .pomodoro, .reminders, .water, .notes, .progress],
@@ -119,6 +119,11 @@ final class Store: ObservableObject {
     /// Adds widget kinds introduced after the profile was saved.
     private static func migrate(_ p: Profile) -> Profile {
         var p = p
+        // T3 Agents arrived later: put it right after the apps in the main profile.
+        if !p.widgets.contains(where: { $0.kind == .t3Agents }) && p.name == "Standard",
+           let i = p.widgets.firstIndex(where: { $0.kind == .apps }) {
+            p.widgets.insert(WidgetConfig(kind: .t3Agents, enabled: true), at: i + 1)
+        }
         for k in WidgetKind.allCases where !p.widgets.contains(where: { $0.kind == k }) {
             p.widgets.append(WidgetConfig(kind: k, enabled: false))
         }

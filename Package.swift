@@ -10,6 +10,7 @@ let package = Package(
             path: "Sources/Pier",
             linkerSettings: [
                 .linkedFramework("IOKit"),
+                .linkedLibrary("sqlite3"),
                 .linkedFramework("EventKit"),
                 .linkedFramework("ServiceManagement"),
             ]
