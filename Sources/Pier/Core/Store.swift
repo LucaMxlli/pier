@@ -89,6 +89,15 @@ final class Store: ObservableObject {
         if activeID == id { activeID = profiles[0].id }
     }
 
+    func setWidget(_ kind: WidgetKind, enabled: Bool) {
+        var p = active
+        guard let i = p.widgets.firstIndex(where: { $0.kind == kind }) else { return }
+        p.widgets[i].enabled = enabled
+        // Re-added widgets go to the end so they show up where you expect them.
+        if enabled { p.widgets.append(p.widgets.remove(at: i)) }
+        active = p
+    }
+
     func pin(_ url: URL) {
         var p = active
         guard !p.pinned.contains(url.path) else { return }

@@ -41,6 +41,7 @@ struct PomodoroWidget: View {
             Button(p.running ? "Pausieren" : "Starten") { p.toggle() }
             Button(p.onBreak ? "Pause überspringen" : "Zur Pause springen") { p.skip() }
             Button("Zurücksetzen") { p.reset() }
+            WidgetMenu(kind: .pomodoro)
         }
     }
 
@@ -96,6 +97,7 @@ struct WaterWidget: View {
         .contextMenu {
             Button("Ein Glas weniger") { w.add(-1) }
             Button("Zurücksetzen") { w.count = 0 }
+            WidgetMenu(kind: .water)
         }
         .onAppear { w.rollover() }
     }

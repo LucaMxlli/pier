@@ -157,6 +157,7 @@ struct AppIcon: View {
                 Button("Ausblenden") { app.hide() }
                 Button("Beenden") { app.terminate() }
             }
+            WidgetMenu(kind: .apps)
         }
     }
 }

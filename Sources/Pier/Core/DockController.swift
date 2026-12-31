@@ -46,6 +46,12 @@ final class DockController {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.relayout() }
             .store(in: &bag)
+        NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)
+            .sink { [weak self] _ in self?.menuOpen = true }
+            .store(in: &bag)
+        NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)
+            .sink { [weak self] _ in self?.menuOpen = false; self?.leftAt = nil }
+            .store(in: &bag)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .sink { [weak self] _ in self?.relayout() }
             .store(in: &bag)
@@ -75,6 +81,7 @@ final class DockController {
     // MARK: Layout & auto-hide
 
     private var revealed = false
+    private var menuOpen = false
     private var leftAt: Date?
     private var hideTask: Task<Void, Never>?
     private var shownFrame: NSRect = .zero
@@ -187,7 +194,7 @@ final class DockController {
         }
         let popoverOpen = NSApp.windows.contains { $0.isVisible && $0 !== panel && $0.className.contains("Popover") }
         let typing = panel.isKeyWindow && panel.firstResponder is NSTextView
-        if hot.contains(m) || popoverOpen || typing {
+        if hot.contains(m) || popoverOpen || typing || menuOpen {
             leftAt = nil
             return
         }

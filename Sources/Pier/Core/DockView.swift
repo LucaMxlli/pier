@@ -254,9 +254,34 @@ struct SmallLabel: View {
     }
 }
 
+/// Right-click items every widget shares: hide it, add others, settings.
+struct WidgetMenu: View {
+    let kind: WidgetKind
+    @ObservedObject var store = Store.shared
+    var body: some View {
+        Divider()
+        Button("„\(kind.title)“ ausblenden") {
+            withAnimation { store.setWidget(kind, enabled: false) }
+        }
+        let hidden = store.active.widgets.filter { !$0.enabled }
+        if !hidden.isEmpty {
+            Menu("Widget hinzufügen") {
+                ForEach(hidden) { w in
+                    Button(w.kind.title) { withAnimation { store.setWidget(w.kind, enabled: true) } }
+                }
+            }
+        }
+        Button("Einstellungen…") { SettingsWindow.shared.show() }
+    }
+}
+
 struct WidgetHost: View {
     let kind: WidgetKind
     var body: some View {
+        content.contextMenu { WidgetMenu(kind: kind) }
+    }
+
+    @ViewBuilder private var content: some View {
         switch kind {
         case .clock: ClockWidget()
         case .weather: WeatherWidget()
