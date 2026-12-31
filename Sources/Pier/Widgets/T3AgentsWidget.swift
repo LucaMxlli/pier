@@ -126,7 +126,6 @@ struct AgentRow: View {
                 Spacer(minLength: 0)
             }
         }
-        .help("\(run.title) – \(label)")
     }
 
     private var color: Color {
