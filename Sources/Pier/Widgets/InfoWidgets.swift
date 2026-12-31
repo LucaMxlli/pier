@@ -141,30 +141,52 @@ struct CalendarWidget: View {
     }
 
     private var compactBody: some View {
-        Tile(units: 2.4) {
-            VStack(alignment: .leading, spacing: 1) {
-                if !ev.calendarAccess {
-                    Button("Kalender erlauben") { ev.requestCalendar() }.font(.system(size: 11))
-                } else if let e = ev.events.first {
-                    Text(timeLabel(e))
-                        .font(.system(size: 9.5, weight: .semibold))
-                        .foregroundStyle(Color(nsColor: e.calendar.color ?? .systemBlue))
-                    Text(e.title ?? "")
-                        .font(.system(size: 12, weight: .medium))
-                        .lineLimit(1)
-                    if ev.events.count > 1 {
-                        Text("+\(ev.events.count - 1) weitere")
-                            .font(.system(size: 9))
+        Tile(units: 2.3) {
+            HStack(spacing: 8) {
+                TimelineView(.periodic(from: .now, by: 60)) { ctx in
+                    VStack(spacing: -1) {
+                        Text(ctx.date, format: .dateTime.weekday(.abbreviated))
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundStyle(.red)
+                            .textCase(.uppercase)
+                        Text(ctx.date, format: .dateTime.day())
+                            .font(.system(size: 18, weight: .medium, design: .rounded))
+                    }
+                    .frame(width: 26)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    if !ev.calendarAccess {
+                        Button("Kalender erlauben") { ev.requestCalendar() }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.tint)
+                    } else if let e = ev.events.first {
+                        Text(e.title ?? "")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .lineLimit(1)
+                        Text(longTimeLabel(e))
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    } else {
+                        Text("Keine Termine")
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.secondary)
                     }
-                } else {
-                    Label("Keine Termine", systemImage: "calendar")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
                 }
+                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .help(ev.events.prefix(6).map { "\(longTimeLabel($0)): \($0.title ?? "")" }.joined(separator: "\n"))
+    }
+
+    private func longTimeLabel(_ e: EKEvent) -> String {
+        let cal = Calendar.current
+        let time = e.isAllDay ? "ganztägig" : e.startDate.formatted(.dateTime.hour().minute())
+        // The date block already says "today", so today's events only show the time.
+        if cal.isDateInToday(e.startDate) { return time }
+        let day = cal.isDateInTomorrow(e.startDate) ? "Morgen" : e.startDate.formatted(.dateTime.weekday(.abbreviated))
+        return "\(day), \(time)"
     }
 
     private var full: some View {
