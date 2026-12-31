@@ -329,6 +329,31 @@ struct TrashIcon: View {
     }
 }
 
+/// App icons rendered once into a single high-res bitmap. A workspace icon holds several
+/// representations; while scaling (hover) SwiftUI may switch between them, which looks like flicker.
+@MainActor
+enum IconCache {
+    private static var cache: [String: NSImage] = [:]
+
+    static func icon(_ path: String) -> NSImage {
+        if let img = cache[path] { return img }
+        let src = NSWorkspace.shared.icon(forFile: path)
+        let px = 256
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px,
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return src }
+        rep.size = NSSize(width: px / 2, height: px / 2)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        src.draw(in: NSRect(x: 0, y: 0, width: px / 2, height: px / 2))
+        NSGraphicsContext.restoreGraphicsState()
+        let img = NSImage(size: rep.size)
+        img.addRepresentation(rep)
+        cache[path] = img
+        return img
+    }
+}
+
 struct AppIcon: View {
     let path: String
     let size: CGFloat
@@ -339,7 +364,7 @@ struct AppIcon: View {
 
     @ViewBuilder private var iconView: some View {
         if path.hasSuffix(".app") {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: path))
+            Image(nsImage: IconCache.icon(path))
                 .resizable()
                 .interpolation(.high)
         } else {
