@@ -177,25 +177,25 @@ struct NowPlayingWidget: View {
 
     private var compactBody: some View {
         let h = baseTile * s
-        return HStack(spacing: 6) {
-            artworkView(size: h - 16, radius: 8)
+        return HStack(spacing: 7) {
+            artworkView(size: h - 14, radius: 8)
             VStack(alignment: .leading, spacing: 0) {
-                Text(np.player == nil ? "Nichts läuft" : np.title)
+                Text(np.title)
                     .font(.system(size: 11, weight: .semibold))
                     .lineLimit(1)
-                if np.player != nil {
-                    Text(np.artist)
-                        .font(.system(size: 9.5))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                Text(np.artist)
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    control("backward.fill", "previous track")
+                    control(np.playing ? "pause.fill" : "play.fill", "playpause", big: true)
+                    control("forward.fill", "next track")
                 }
+                .padding(.top, 1)
             }
-            .frame(maxWidth: h * 1.15, alignment: .leading)
+            .frame(maxWidth: h * 1.3, alignment: .leading)
             .fixedSize(horizontal: true, vertical: false)
-            HStack(spacing: 2) {
-                control(np.playing ? "pause.fill" : "play.fill", "playpause", big: true)
-                control("forward.fill", "next track")
-            }
         }
         .padding(.horizontal, 6)
         .frame(height: h)
@@ -203,8 +203,10 @@ struct NowPlayingWidget: View {
             RoundedRectangle(cornerRadius: h * 0.3, style: .continuous).fill(Color.primary.opacity(style.isGlass ? 0 : 0.05))
         )
         .contextMenu {
-            Button("Vorheriger Titel") { np.command("previous track") }
-            Button("Nächster Titel") { np.command("next track") }
+            Button("Spotify/Musik öffnen") {
+                let path = np.player == "Spotify" ? "/Applications/Spotify.app" : "/System/Applications/Music.app"
+                NSWorkspace.shared.open(URL(fileURLWithPath: path))
+            }
             WidgetMenu(kind: .nowPlaying)
         }
     }
@@ -270,8 +272,8 @@ struct NowPlayingWidget: View {
     private func control(_ symbol: String, _ cmd: String, big: Bool = false) -> some View {
         Button { np.command(cmd) } label: {
             Image(systemName: symbol)
-                .font(.system(size: compact ? (big ? 13 : 10) : (big ? 15 : 11) * s, weight: .semibold))
-                .frame(width: compact ? 20 : 18 * s, height: compact ? 20 : 16 * s)
+                .font(.system(size: compact ? (big ? 12 : 9) : (big ? 15 : 11) * s, weight: .semibold))
+                .frame(width: compact ? 18 : 18 * s, height: compact ? 16 : 16 * s)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
