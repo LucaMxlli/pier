@@ -177,11 +177,11 @@ struct NowPlayingWidget: View {
 
     private var compactBody: some View {
         let h = baseTile * s
-        return HStack(spacing: 8) {
-            artworkView(size: h - 10, radius: 10)
-            VStack(alignment: .leading, spacing: 1) {
+        return HStack(spacing: 6) {
+            artworkView(size: h - 16, radius: 8)
+            VStack(alignment: .leading, spacing: 0) {
                 Text(np.player == nil ? "Nichts läuft" : np.title)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .lineLimit(1)
                 if np.player != nil {
                     Text(np.artist)
@@ -190,19 +190,23 @@ struct NowPlayingWidget: View {
                         .lineLimit(1)
                 }
             }
-            .frame(width: h * 1.55, alignment: .leading)
-            HStack(spacing: 10) {
-                control("backward.fill", "previous track")
+            .frame(maxWidth: h * 1.15, alignment: .leading)
+            .fixedSize(horizontal: true, vertical: false)
+            HStack(spacing: 2) {
                 control(np.playing ? "pause.fill" : "play.fill", "playpause", big: true)
                 control("forward.fill", "next track")
             }
-            .padding(.trailing, 6)
         }
-        .padding(5)
+        .padding(.horizontal, 6)
         .frame(height: h)
         .background(
             RoundedRectangle(cornerRadius: h * 0.3, style: .continuous).fill(Color.primary.opacity(style.isGlass ? 0 : 0.05))
         )
+        .contextMenu {
+            Button("Vorheriger Titel") { np.command("previous track") }
+            Button("Nächster Titel") { np.command("next track") }
+            WidgetMenu(kind: .nowPlaying)
+        }
     }
 
     private var full: some View {
@@ -267,7 +271,7 @@ struct NowPlayingWidget: View {
         Button { np.command(cmd) } label: {
             Image(systemName: symbol)
                 .font(.system(size: compact ? (big ? 13 : 10) : (big ? 15 : 11) * s, weight: .semibold))
-                .frame(width: compact ? 14 : 18 * s, height: compact ? 14 : 16 * s)
+                .frame(width: compact ? 20 : 18 * s, height: compact ? 20 : 16 * s)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
