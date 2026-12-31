@@ -393,20 +393,23 @@ struct AppIcon: View {
         .onReceive(NotificationCenter.default.publisher(for: .pierDismissPopovers)) { _ in showStack = false }
         .help(url.deletingPathExtension().lastPathComponent)
         .contextMenu {
-            Button("Öffnen") { NSWorkspace.shared.open(url) }
-            Button("Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-            Divider()
-            if pinned {
-                Button("Aus Pier entfernen") { Store.shared.unpin(path) }
-            } else {
-                Button("Im Pier behalten") { Store.shared.pin(url) }
+            // Kept short, like the macOS Dock: options tucked away, hide/quit on top level.
+            let app = running ? NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL == url }) : nil
+            Menu("Optionen") {
+                if pinned {
+                    Button("Aus Pier entfernen") { Store.shared.unpin(path) }
+                } else {
+                    Button("Im Pier behalten") { Store.shared.pin(url) }
+                }
+                Button("Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             }
-            if running, let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL == url }) {
+            if let app {
                 Divider()
                 Button("Ausblenden") { app.hide() }
                 Button("Beenden") { app.terminate() }
+            } else {
+                Button("Öffnen") { NSWorkspace.shared.open(url) }
             }
-            WidgetMenu(kind: .apps)
         }
     }
 }
