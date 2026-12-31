@@ -173,7 +173,14 @@ struct StackIcon: View {
 struct StackGrid: View {
     let folder: URL
     let close: () -> Void
-    @State private var files: [URL] = []
+    // Loaded up front: the popover takes its size from the first layout and doesn't grow afterwards.
+    @State private var files: [URL]
+
+    init(folder: URL, close: @escaping () -> Void) {
+        self.folder = folder
+        self.close = close
+        _files = State(initialValue: newestFiles(in: folder, limit: 40))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -217,7 +224,7 @@ struct StackGrid: View {
         }
         // Fixed size: popovers from a non-activating panel otherwise collapse the grid.
         .frame(width: 350, height: files.isEmpty ? 90 : min(450, CGFloat((files.count + 3) / 4) * 94 + 70))
-        .onAppear { files = newestFiles(in: folder, limit: 40) }
+
     }
 }
 
@@ -283,7 +290,6 @@ struct AppIcon: View {
     let size: CGFloat
     let running: Bool
     var pinned: Bool = true
-    @State private var hover = false
     @State private var bounce = false
     @State private var showStack = false
 
@@ -302,18 +308,15 @@ struct AppIcon: View {
         VStack(spacing: 2) {
             iconView
                 .frame(width: size, height: size)
-                .scaleEffect(hover ? 1.08 : 1, anchor: .bottom)
-                .offset(y: bounce ? -6 : 0)
-                .animation(.spring(response: 0.25, dampingFraction: 0.6), value: hover)
+                .scaleEffect(bounce ? 0.86 : 1)
             Circle()
                 .fill(Color.primary.opacity(running ? 0.75 : 0))
                 .frame(width: 4, height: 4)
         }
-        .onHover { hover = $0 }
         .onTapGesture {
-            withAnimation(.easeOut(duration: 0.15)) { bounce = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) { bounce = false }
+            withAnimation(.easeOut(duration: 0.08)) { bounce = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) { bounce = false }
             }
             if url.pathExtension == "app" { RunningApps.shared.activate(url) } else { showStack.toggle() }
         }
