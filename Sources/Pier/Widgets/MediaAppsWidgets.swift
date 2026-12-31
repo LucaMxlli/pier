@@ -183,48 +183,89 @@ struct StackGrid: View {
     }
 
     var body: some View {
+        let cols = 4
+        let rows = CGFloat((files.count + cols - 1) / cols)
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(FileManager.default.displayName(atPath: folder.path)).font(.headline)
+            HStack(spacing: 8) {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: folder.path))
+                    .resizable().frame(width: 22, height: 22)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(FileManager.default.displayName(atPath: folder.path))
+                        .font(.system(size: 13, weight: .semibold))
+                    Text(files.count >= 40 ? "Neueste 40 Dateien" : "\(files.count) Dateien")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
-                Button("Im Finder öffnen") { NSWorkspace.shared.open(folder); close() }
+                Button { NSWorkspace.shared.open(folder); close() } label: {
+                    HStack(spacing: 3) {
+                        Text("Im Finder öffnen")
+                        Image(systemName: "arrow.up.forward")
+                    }
+                    .font(.system(size: 11, weight: .medium))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.tint)
+                .clickable()
             }
-            .padding(10)
-            Divider()
+            .padding(.horizontal, 14)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+
             if files.isEmpty {
-                Text("Ordner ist leer").foregroundStyle(.secondary).padding(14)
+                Text("Ordner ist leer")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 20)
             } else {
-                let rows = CGFloat((files.count + 3) / 4)
                 ScrollView {
-                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(78), spacing: 6), count: 4), spacing: 10) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(84), spacing: 4), count: cols), spacing: 6) {
                         ForEach(files, id: \.self) { f in
-                            VStack(spacing: 3) {
-                                FileThumb(url: f, size: 52)
-                                Text(f.lastPathComponent)
-                                    .font(.system(size: 10))
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.center)
-                                    .frame(width: 74, height: 26, alignment: .top)
-                            }
-                            .contentShape(Rectangle())
-                            .clickable()
-                            .onTapGesture { NSWorkspace.shared.open(f); close() }
-                            .onDrag { NSItemProvider(contentsOf: f) ?? NSItemProvider() }
-                            .contextMenu {
-                                Button("Öffnen") { NSWorkspace.shared.open(f); close() }
-                                Button("Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting([f]); close() }
-                            }
+                            StackGridItem(url: f) { close() }
                         }
                     }
-                    .padding(10)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 10)
                 }
-                // A popover doesn't size a ScrollView by itself; give it the grid's height.
-                .frame(height: min(400, rows * 94 + 20))
+                .scrollIndicators(.never)
             }
         }
-        // Fixed size: popovers from a non-activating panel otherwise collapse the grid.
-        .frame(width: 350, height: files.isEmpty ? 90 : min(450, CGFloat((files.count + 3) / 4) * 94 + 70))
+        // Fixed size: popovers from a non-activating panel take their size from the first layout.
+        .frame(width: 370, height: files.isEmpty ? 110 : min(470, rows * 102 + 70))
+    }
+}
 
+struct StackGridItem: View {
+    let url: URL
+    let close: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        VStack(spacing: 4) {
+            FileThumb(url: url, size: 56)
+                .frame(height: 58)
+            Text(url.lastPathComponent)
+                .font(.system(size: 10))
+                .lineLimit(2)
+                .truncationMode(.middle)
+                .multilineTextAlignment(.center)
+                .frame(width: 76, height: 26, alignment: .top)
+        }
+        .padding(.vertical, 6)
+        .frame(width: 84)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.primary.opacity(hover ? 0.1 : 0))
+        )
+        .contentShape(Rectangle())
+        .onHover { hover = $0; (hover ? NSCursor.pointingHand : NSCursor.arrow).set() }
+        .onTapGesture { NSWorkspace.shared.open(url); close() }
+        .onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
+        .contextMenu {
+            Button("Öffnen") { NSWorkspace.shared.open(url); close() }
+            Button("Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting([url]); close() }
+        }
+        .help(url.lastPathComponent)
     }
 }
 
@@ -239,6 +280,7 @@ struct TrashIcon: View {
     let size: CGFloat
     @State private var full = TrashIcon.isFull()
     @State private var target = false
+    @State private var hover = false
     private static let url = URL(fileURLWithPath: NSHomeDirectory() + "/.Trash")
 
     static func isFull() -> Bool {
@@ -250,10 +292,11 @@ struct TrashIcon: View {
             Image(nsImage: NSImage(named: full ? NSImage.trashFullName : NSImage.trashEmptyName) ?? NSImage())
                 .resizable()
                 .frame(width: size, height: size)
-                .scaleEffect(target ? 1.15 : 1, anchor: .bottom)
-                .animation(.spring(response: 0.25, dampingFraction: 0.6), value: target)
+                .scaleEffect(target || hover ? dockHoverScale : 1, anchor: .bottom)
+                .animation(.spring(response: 0.22, dampingFraction: 0.75), value: target || hover)
             Circle().fill(.clear).frame(width: 4, height: 4)
         }
+        .onHover { hover = $0 }
         .onTapGesture { NSWorkspace.shared.open(Self.url) }
         .help("Papierkorb")
         .onDrop(of: [.fileURL], isTargeted: $target) { providers in
@@ -290,7 +333,7 @@ struct AppIcon: View {
     let size: CGFloat
     let running: Bool
     var pinned: Bool = true
-    @State private var bounce = false
+    @State private var hover = false
     @State private var showStack = false
 
     @ViewBuilder private var iconView: some View {
@@ -308,16 +351,14 @@ struct AppIcon: View {
         VStack(spacing: 2) {
             iconView
                 .frame(width: size, height: size)
-                .scaleEffect(bounce ? 0.86 : 1)
+                .scaleEffect(hover ? dockHoverScale : 1, anchor: .bottom)
+                .animation(.spring(response: 0.22, dampingFraction: 0.75), value: hover)
             Circle()
                 .fill(Color.primary.opacity(running ? 0.75 : 0))
                 .frame(width: 4, height: 4)
         }
+        .onHover { hover = $0 }
         .onTapGesture {
-            withAnimation(.easeOut(duration: 0.08)) { bounce = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) { bounce = false }
-            }
             if url.pathExtension == "app" { RunningApps.shared.activate(url) } else { showStack.toggle() }
         }
         .popover(isPresented: $showStack, arrowEdge: .top) {

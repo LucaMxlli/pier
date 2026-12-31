@@ -23,6 +23,15 @@ extension EnvironmentValues {
 
 let baseTile: CGFloat = 84
 
+/// How much an app icon grows while hovered.
+let dockHoverScale: CGFloat = 1.18
+
+/// Invisible room above the dock so hovered icons can grow out of it without being clipped.
+func dockTopMargin(_ a: Appearance) -> CGFloat {
+    guard a.position == .bottom else { return 0 }
+    return (a.tileSize * 0.8 * (dockHoverScale - 1)).rounded(.up) + 2
+}
+
 struct DockView: View {
     @ObservedObject var store = Store.shared
 
@@ -63,6 +72,7 @@ struct DockView: View {
             }
         }
         .contextMenu { DockContextMenu() }
+        .padding(.top, dockTopMargin(a))
         .padding(dockPad(a))
         .fixedSize()
         .environment(\.dockScale, s)

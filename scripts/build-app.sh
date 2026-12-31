@@ -31,5 +31,13 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSAppleEventsUsageDescription</key><string>Pier steuert Musik/Spotify, Dunkelmodus und den Papierkorb.</string>
 </dict></plist>
 PLIST
-codesign --force --deep --sign - "$APP"
+# Stable signature so macOS keeps granted permissions across rebuilds (ad-hoc changes every build).
+SIGN_DIR="$HOME/Library/Application Support/PierSigning"
+KC="$SIGN_DIR/pier-signing.keychain-db"
+if [[ -f "$KC" ]]; then
+  security unlock-keychain -p "$(cat "$SIGN_DIR/keychain-password")" "$KC"
+  codesign --force --deep --sign "Pier Local Signing" --keychain "$KC" "$APP"
+else
+  codesign --force --deep --sign - "$APP"
+fi
 echo "Fertig: $PWD/$APP"

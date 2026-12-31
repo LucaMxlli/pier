@@ -37,20 +37,34 @@ func usesSystemGlass(_ a: Appearance) -> Bool {
 /// Transparent margin around the dock so a SwiftUI-drawn shadow is not clipped (not needed for system glass).
 func dockPad(_ a: Appearance) -> CGFloat { usesSystemGlass(a) ? 0 : 18 }
 
+/// Lets clicks fall through the transparent strip above the dock (room for hovered icons to grow).
+final class DockHostingView: NSHostingView<DockView> {
+    var passthroughTop: CGFloat = 0
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let local = convert(point, from: superview)
+        let fromTop = isFlipped ? local.y : bounds.height - local.y
+        if fromTop < passthroughTop { return nil }
+        return super.hitTest(point)
+    }
+}
+
 @MainActor
 final class DockController {
     static let shared = DockController()
     private(set) var panel: DockPanel?
-    private var hosting: NSHostingView<DockView>?
+    private var hosting: DockHostingView?
     private var glass: NSView?
+    private let root = NSView()
     private var bag = Set<AnyCancellable>()
     var isDragging = false
 
     func start() {
         let panel = DockPanel()
-        let hosting = NSHostingView(rootView: DockView())
+        let hosting = DockHostingView(rootView: DockView())
         hosting.sizingOptions = [.intrinsicContentSize]
-        panel.contentView = hosting
+        root.addSubview(hosting)
+        panel.contentView = root
         self.panel = panel
         self.hosting = hosting
 
@@ -198,19 +212,24 @@ final class DockController {
         if !panel.isVisible { panel.orderFrontRegardless() }
     }
 
-    /// Puts the SwiftUI content inside the system glass view, or directly into the window.
+    /// Glass (macOS 26+) sits behind the SwiftUI content and covers only the dock itself,
+    /// not the transparent room above it that hovered icons grow into.
     private func installContainer(for a: Appearance, height: CGFloat) {
-        guard let panel, let hosting else { return }
+        guard let hosting else { return }
+        let size = hosting.fittingSize
+        let margin = dockTopMargin(a)
+        hosting.passthroughTop = margin
+        hosting.frame = NSRect(origin: .zero, size: size)
         if #available(macOS 26.0, *), usesSystemGlass(a) {
             let g = (glass as? NSGlassEffectView) ?? NSGlassEffectView()
             glass = g
             g.style = a.style == .clearGlass ? .clear : .regular
-            g.cornerRadius = min(a.cornerRadius * a.tileSize / baseTile, height / 2)
-            if g.contentView !== hosting { g.contentView = hosting }
-            if panel.contentView !== g { panel.contentView = g }
-        } else if panel.contentView !== hosting {
-            if #available(macOS 26.0, *) { (glass as? NSGlassEffectView)?.contentView = nil }
-            panel.contentView = hosting
+            let dockHeight = height - margin
+            g.cornerRadius = min(a.cornerRadius * a.tileSize / baseTile, dockHeight / 2)
+            g.frame = NSRect(x: 0, y: 0, width: size.width, height: dockHeight)
+            if g.superview !== root { root.addSubview(g, positioned: .below, relativeTo: hosting) }
+        } else {
+            glass?.removeFromSuperview()
         }
     }
 
@@ -235,7 +254,8 @@ final class DockController {
         guard !screens.isEmpty else { return }
         let screen = screens[min(max(a.screenIndex, 0), screens.count - 1)]
         let f = screen.frame
-        let dock = shownFrame.insetBy(dx: dockPad(a), dy: dockPad(a))
+        var dock = shownFrame.insetBy(dx: dockPad(a), dy: dockPad(a))
+        dock.size.height -= dockTopMargin(a)
 
         if !revealed {
             let atEdge = a.position == .top ? m.y >= f.maxY - 2 : m.y <= f.minY + 2
