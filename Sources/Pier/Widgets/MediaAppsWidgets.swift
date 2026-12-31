@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import QuickLookThumbnailing
 
 struct AppsWidget: View {
     @ObservedObject var store = Store.shared
@@ -115,6 +116,29 @@ func newestFiles(in folder: URL, limit: Int) -> [URL] {
     return Array(items.map { ($0, date($0)) }.sorted { $0.1 > $1.1 }.prefix(limit).map(\.0))
 }
 
+/// Quick Look thumbnail (real preview) with the file icon as fallback.
+struct FileThumb: View {
+    let url: URL
+    let size: CGFloat
+    @State private var image: NSImage?
+
+    var body: some View {
+        Image(nsImage: image ?? NSWorkspace.shared.icon(forFile: url.path))
+            .resizable()
+            .interpolation(.high)
+            .aspectRatio(contentMode: .fit)
+            .frame(width: size, height: size)
+            .shadow(color: .black.opacity(image == nil ? 0 : 0.25), radius: 1.5, y: 1)
+            .task(id: url) {
+                let req = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: size, height: size),
+                                                       scale: 2, representationTypes: .thumbnail)
+                if let rep = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: req) {
+                    image = rep.nsImage
+                }
+            }
+    }
+}
+
 /// Folder shown the way the macOS Dock shows a stack: the newest files piled on top of each other.
 struct StackIcon: View {
     let path: String
@@ -129,10 +153,7 @@ struct StackIcon: View {
             } else {
                 ForEach(Array(files.reversed().enumerated()), id: \.element) { i, f in
                     let depth = files.count - 1 - i   // 0 = top
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: f.path))
-                        .resizable()
-                        .interpolation(.high)
-                        .frame(width: inner, height: inner)
+                    FileThumb(url: f, size: inner)
                         .rotationEffect(.degrees([0, -7, 6][min(depth, 2)]))
                         .offset(y: CGFloat(-depth) * size * 0.035)
                         .shadow(color: .black.opacity(0.3), radius: 1.5, y: 1)
@@ -166,18 +187,17 @@ struct StackGrid: View {
             if files.isEmpty {
                 Text("Ordner ist leer").foregroundStyle(.secondary).padding(14)
             } else {
+                let rows = CGFloat((files.count + 3) / 4)
                 ScrollView {
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(78), spacing: 6), count: 4), spacing: 10) {
                         ForEach(files, id: \.self) { f in
                             VStack(spacing: 3) {
-                                Image(nsImage: NSWorkspace.shared.icon(forFile: f.path))
-                                    .resizable().interpolation(.high)
-                                    .frame(width: 46, height: 46)
+                                FileThumb(url: f, size: 52)
                                 Text(f.lastPathComponent)
                                     .font(.system(size: 10))
                                     .lineLimit(2)
                                     .multilineTextAlignment(.center)
-                                    .frame(width: 74)
+                                    .frame(width: 74, height: 26, alignment: .top)
                             }
                             .contentShape(Rectangle())
                             .onTapGesture { NSWorkspace.shared.open(f); close() }
@@ -190,7 +210,8 @@ struct StackGrid: View {
                     }
                     .padding(10)
                 }
-                .frame(maxHeight: 360)
+                // A popover doesn't size a ScrollView by itself; give it the grid's height.
+                .frame(height: min(400, rows * 94 + 20))
             }
         }
         .frame(width: 350)

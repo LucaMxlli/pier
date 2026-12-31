@@ -7,6 +7,7 @@ struct T3Run: Identifiable, Equatable {
     let title: String
     let status: String    // queued, preparing, starting, running, waiting, completed, failed, ...
     let finishedAt: Date?
+    let startedAt: Date?
 
     var isActive: Bool { ["queued", "preparing", "starting", "running", "waiting"].contains(status) }
     var needsInput: Bool { status == "waiting" }
@@ -58,7 +59,7 @@ final class T3AgentsService: ObservableObject {
         sqlite3_busy_timeout(db, 300)
         // Latest run per top-level thread: active ones, plus ones finished in the last 15 minutes.
         let sql = """
-        SELECT r.run_id, r.thread_id, t.title, r.status, r.completed_at
+        SELECT r.run_id, r.thread_id, t.title, r.status, r.completed_at, r.requested_at
         FROM orchestration_v2_projection_runs r
         JOIN orchestration_v2_projection_threads t ON t.thread_id = r.thread_id
         WHERE t.deleted_at IS NULL AND t.archived_at IS NULL
@@ -82,7 +83,8 @@ final class T3AgentsService: ObservableObject {
         while sqlite3_step(stmt) == SQLITE_ROW {
             out.append(T3Run(id: text(0) ?? UUID().uuidString, threadID: text(1) ?? "",
                              title: text(2) ?? "Thread", status: text(3) ?? "",
-                             finishedAt: text(4).flatMap { iso.date(from: $0) }))
+                             finishedAt: text(4).flatMap { iso.date(from: $0) },
+                             startedAt: text(5).flatMap { iso.date(from: $0) }))
         }
         return out
     }
@@ -91,6 +93,118 @@ final class T3AgentsService: ObservableObject {
         let candidates = ["/Applications/T3 Code (Beta).app", "/Applications/T3 Code.app"]
         if let path = candidates.first(where: { FileManager.default.fileExists(atPath: $0) }) {
             NSWorkspace.shared.open(URL(fileURLWithPath: path))
+        }
+    }
+}
+
+/// One line in the mini list: status dot, title, elapsed time.
+struct AgentRow: View {
+    let run: T3Run
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { ctx in
+            HStack(spacing: 5) {
+                Circle().fill(color).frame(width: 6, height: 6)
+                Text(run.title)
+                    .font(.system(size: 10.5, weight: run.isActive ? .semibold : .regular))
+                    .foregroundStyle(run.isActive ? .primary : .secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 2)
+                Text(time(now: ctx.date))
+                    .font(.system(size: 9))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .help("\(run.title) – \(label)")
+    }
+
+    private var color: Color {
+        switch run.status {
+        case "waiting": .orange
+        case "completed": .green
+        case "failed": .red
+        case "interrupted", "cancelled": .gray
+        default: .blue
+        }
+    }
+
+    private var label: String {
+        switch run.status {
+        case "waiting": "wartet auf dich"
+        case "completed": "fertig"
+        case "failed": "Fehler"
+        case "interrupted": "unterbrochen"
+        case "cancelled": "abgebrochen"
+        default: "arbeitet"
+        }
+    }
+
+    private func time(now: Date) -> String {
+        if run.status == "waiting" { return "wartet" }
+        guard let d = run.isActive ? run.startedAt : run.finishedAt else { return "" }
+        let m = max(0, Int(now.timeIntervalSince(d) / 60))
+        let t = m < 1 ? "jetzt" : (m < 60 ? "\(m)m" : "\(m / 60)h")
+        return run.isActive ? t : "✓ \(t)"
+    }
+}
+
+/// One agent run: title plus a status line with a coloured dot and elapsed time.
+struct AgentChip: View {
+    let run: T3Run
+    let height: CGFloat
+    @State private var hover = false
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { ctx in
+            VStack(alignment: .leading, spacing: 1) {
+                Text(run.title)
+                    .font(.system(size: 11, weight: .semibold))
+                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    Circle().fill(color).frame(width: 6, height: 6)
+                    Text(status(now: ctx.date))
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(width: 104, alignment: .leading)
+        }
+        .padding(.horizontal, 8)
+        .frame(height: height)
+        .background(
+            RoundedRectangle(cornerRadius: height * 0.32, style: .continuous)
+                .fill(Color.primary.opacity(hover ? 0.12 : 0.06))
+        )
+        .opacity(run.isActive ? 1 : 0.7)
+        .onHover { hover = $0 }
+        .help(run.title)
+    }
+
+    private var color: Color {
+        switch run.status {
+        case "waiting": .orange
+        case "completed": .green
+        case "failed": .red
+        case "interrupted", "cancelled": .gray
+        default: .blue
+        }
+    }
+
+    private func status(now: Date) -> String {
+        func mins(_ d: Date?) -> String {
+            guard let d else { return "" }
+            let m = max(0, Int(now.timeIntervalSince(d) / 60))
+            return m < 1 ? "gerade" : (m < 60 ? "\(m) min" : "\(m / 60) h \(m % 60) min")
+        }
+        switch run.status {
+        case "waiting": return "wartet auf dich"
+        case "completed": return "fertig · vor \(mins(run.finishedAt))"
+        case "failed": return "Fehler"
+        case "interrupted": return "unterbrochen"
+        case "cancelled": return "abgebrochen"
+        default: return "arbeitet · \(mins(run.startedAt))"
         }
     }
 }
@@ -113,49 +227,36 @@ struct T3AgentsWidget: View {
 
     private var content: some View {
         let h = baseTile * s
-        let first = t3.active.first ?? t3.recent.first
-        let icon = h - 16
-        return HStack(spacing: 7) {
-            ZStack(alignment: .topTrailing) {
-                Group {
-                    if let p = Self.appPath {
-                        Image(nsImage: NSWorkspace.shared.icon(forFile: p)).resizable().interpolation(.high)
-                    } else {
-                        Image(systemName: "sparkles").font(.system(size: icon * 0.5))
-                    }
-                }
-                .frame(width: icon, height: icon)
-                if t3.active.count > 1 {
-                    Text("\(t3.active.count)")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 4)
-                        .frame(minWidth: 15, minHeight: 15)
-                        .background(Capsule().fill(Color.red))
-                        .offset(x: 4, y: -3)
+        let all = t3.active + t3.recent
+        let shown = Array(all.prefix(all.count > 3 ? 2 : 3))
+        let icon = (h - 22).rounded()
+        return HStack(spacing: 6) {
+            Group {
+                if let p = Self.appPath {
+                    Image(nsImage: NSWorkspace.shared.icon(forFile: p)).resizable().interpolation(.high)
+                } else {
+                    Image(systemName: "sparkles").font(.system(size: icon * 0.5))
                 }
             }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(first?.title ?? "")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .lineLimit(1)
-                HStack(spacing: 4) {
-                    Circle().fill(statusColor).frame(width: 6, height: 6)
-                        .opacity(t3.active.isEmpty ? 1 : 0.9)
-                        .symbolEffect(.pulse, isActive: !t3.active.isEmpty)
-                    Text(statusText)
-                        .font(.system(size: 9.5))
+            .frame(width: icon, height: icon)
+            .contentShape(Rectangle())
+            .onTapGesture { show.toggle() }
+            .help("Alle Agents anzeigen")
+
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(shown) { r in AgentRow(run: r) }
+                if all.count > shown.count {
+                    Text("+\(all.count - shown.count) weitere")
+                        .font(.system(size: 9))
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
                 }
             }
-            .frame(maxWidth: h * 2.1, alignment: .leading)
-            .fixedSize(horizontal: true, vertical: false)
+            .frame(width: 170, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { show.toggle() }
         }
-        .padding(.horizontal, 6)
+        .padding(.horizontal, 4)
         .frame(height: h)
-        .contentShape(Rectangle())
-        .onTapGesture { show.toggle() }
         .onReceive(NotificationCenter.default.publisher(for: .pierDismissPopovers)) { _ in show = false }
         .popover(isPresented: $show, arrowEdge: .top) { list }
     }

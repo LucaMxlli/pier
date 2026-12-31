@@ -11,6 +11,7 @@ let package = Package(
             linkerSettings: [
                 .linkedFramework("IOKit"),
                 .linkedLibrary("sqlite3"),
+                .linkedFramework("QuickLookThumbnailing"),
                 .linkedFramework("EventKit"),
                 .linkedFramework("ServiceManagement"),
             ]
