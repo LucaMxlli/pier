@@ -175,7 +175,7 @@ struct GeneralSettings: View {
     @ObservedObject var store = Store.shared
     @ObservedObject var events = EventsService.shared
     @State private var city = Store.shared.weatherCity
-    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var launchAtLogin = Autostart.isOn
     @State private var replaceDock = SystemDock.isReplaced
     @AppStorage("pier.showMenuBarIcon") private var menuBarIcon = false
 
@@ -220,11 +220,10 @@ struct GeneralSettings: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Start") {
-                Toggle("Bei der Anmeldung starten", isOn: $launchAtLogin)
+                Toggle("Bei der Anmeldung starten (und nach Absturz neu starten)", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, on in
                         UserDefaults.standard.set(true, forKey: "pier.autostartDecided")
-                        do { on ? try SMAppService.mainApp.register() : try SMAppService.mainApp.unregister() }
-                        catch { launchAtLogin = SMAppService.mainApp.status == .enabled }
+                        launchAtLogin = Autostart.set(on)
                     }
             }
         }

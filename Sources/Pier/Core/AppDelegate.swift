@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         PierLog.write("start \(Bundle.main.bundlePath) parent=\(getppid())")
+        if handOffToLaunchd() { return }
         for sig in [SIGTERM, SIGHUP, SIGINT] {
             signal(sig, SIG_IGN)
             let src = DispatchSource.makeSignalSource(signal: sig, queue: .main)
@@ -56,14 +57,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         enableAutostartOnFirstInstall()
     }
 
-    /// A dock should start with the Mac: the first launch from /Applications registers Pier as a login
-    /// item, once. Turning it off in Settings is remembered and never overridden.
+    /// A dock should start with the Mac and must not stay gone: Pier runs as a launchd agent with
+    /// KeepAlive, so launchd starts it at login and brings it back if it ever dies (a clean quit from
+    /// the menu exits 0 and stays quit). Turning autostart off in Settings is remembered.
     private func enableAutostartOnFirstInstall() {
-        let key = "pier.autostartDecided"
-        guard !UserDefaults.standard.bool(forKey: key),
-              Bundle.main.bundlePath.hasPrefix("/Applications/") else { return }
-        try? SMAppService.mainApp.register()
-        UserDefaults.standard.set(true, forKey: key)
+        guard Bundle.main.bundlePath.hasPrefix("/Applications/") else { return }
+        if SMAppService.mainApp.status == .enabled { try? SMAppService.mainApp.unregister() }
+        let old = SMAppService.agent(plistName: "app.pier.dock.agent.plist")
+        if old.status != .notRegistered { try? old.unregister() }
+        if !UserDefaults.standard.bool(forKey: "pier.autostartOff") && !Autostart.isOn { Autostart.set(true) }
+    }
+
+    /// Only the launchd-managed instance runs (it is the one that comes back after a crash). Opening
+    /// Pier by hand just kicks that agent and exits; a second copy never runs alongside it.
+    private func handOffToLaunchd() -> Bool {
+        let label = "app.pier.dock.agent"
+        let isAgent = ProcessInfo.processInfo.environment["XPC_SERVICE_NAME"] == label
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: "app.pier.dock")
+            .filter { $0.processIdentifier != getpid() }
+        if isAgent || !Autostart.isOn || !Bundle.main.bundlePath.hasPrefix("/Applications/") {
+            if isAgent { others.forEach { $0.terminate() } }
+            else if !others.isEmpty { PierLog.write("already running, exiting"); exit(0) }
+            return false
+        }
+        if others.isEmpty {
+            Autostart.kick()
+        }
+        PierLog.write("handed off to launchd agent")
+        exit(0)
     }
 
     /// Launching Pier again (Spotlight, Finder) brings a hidden dock back.
@@ -155,5 +176,47 @@ final class SettingsWindow {
         }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+    }
+}
+
+/// Autostart as a plain user LaunchAgent with KeepAlive: launchd starts Pier at login and brings it
+/// back if it ever dies; a clean quit from the menu exits 0 and stays quit. (An SMAppService agent
+/// would pin the launch constraint to one build's code hash, so every rebuild failed to start.)
+enum Autostart {
+    static let label = "app.pier.dock.agent"
+    static var plistURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents/\(label).plist")
+    }
+    static var domain: String { "gui/\(getuid())" }
+    static var isOn: Bool { FileManager.default.fileExists(atPath: plistURL.path) }
+
+    @discardableResult static func set(_ on: Bool) -> Bool {
+        UserDefaults.standard.set(!on, forKey: "pier.autostartOff")
+        _ = Shell.output("/bin/launchctl", ["bootout", "\(domain)/\(label)"])
+        if on {
+            let plist: [String: Any] = [
+                "Label": label,
+                "ProgramArguments": ["/Applications/Pier.app/Contents/MacOS/Pier"],
+                "RunAtLoad": true,
+                "KeepAlive": ["SuccessfulExit": false],
+                "ThrottleInterval": 5,
+                "ProcessType": "Interactive",
+                "LimitLoadToSessionType": "Aqua",
+            ]
+            try? FileManager.default.createDirectory(at: plistURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            (plist as NSDictionary).write(to: plistURL, atomically: true)
+            _ = Shell.output("/bin/launchctl", ["bootstrap", domain, plistURL.path])
+        } else {
+            try? FileManager.default.removeItem(at: plistURL)
+        }
+        return isOn
+    }
+
+    /// Starts the agent (loading it first if launchd forgot it).
+    static func kick() {
+        if Shell.output("/bin/launchctl", ["print", "\(domain)/\(label)"]).isEmpty {
+            _ = Shell.output("/bin/launchctl", ["bootstrap", domain, plistURL.path])
+        }
+        _ = Shell.output("/bin/launchctl", ["kickstart", "\(domain)/\(label)"])
     }
 }
