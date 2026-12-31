@@ -4,6 +4,15 @@ import UniformTypeIdentifiers
 struct AppsWidget: View {
     @ObservedObject var store = Store.shared
     @ObservedObject var running = RunningApps.shared
+    @ObservedObject var np = NowPlayingService.shared
+
+    /// The player shown in the music widget doesn't need a second icon among the running apps.
+    private var musicPlayerPath: String? {
+        guard let player = np.player,
+              store.enabledWidgets.contains(where: { $0.kind == .nowPlaying }) else { return nil }
+        let id = player == "Spotify" ? "com.spotify.client" : "com.apple.Music"
+        return NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.bundleURL?.path
+    }
     @Environment(\.dockScale) private var s
     @State private var dropTarget = false
 
@@ -11,7 +20,9 @@ struct AppsWidget: View {
         let pinned = store.active.pinned
         let apps = pinned.filter { $0.hasSuffix(".app") }
         let others = pinned.filter { !$0.hasSuffix(".app") }
-        let extra = store.showRunning ? running.regular.map(\.path).filter { !pinned.contains($0) } : []
+        let extra = store.showRunning
+            ? running.regular.map(\.path).filter { !pinned.contains($0) && $0 != musicPlayerPath }
+            : []
         let h = baseTile * s
         let icon = (h * 0.8).rounded()
         HStack(spacing: max(2, h * 0.06)) {
