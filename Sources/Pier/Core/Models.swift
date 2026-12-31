@@ -122,18 +122,39 @@ enum DockAlignment: String, Codable, CaseIterable, Identifiable {
 
 struct Appearance: Codable, Equatable {
     var style: DockStyle = .glass
-    var tileSize: Double = 74
-    var cornerRadius: Double = 26
+    var tileSize: Double = 56
+    var cornerRadius: Double = 34
     var spacing: Double = 8
     var accentHue: Double = 0.58
     var position: DockPosition = .bottom
     var alignment: DockAlignment = .center
-    var offset: Double = 6
+    var offset: Double = 4
     var screenIndex: Int = 0
     var floatingX: Double?
     var floatingY: Double?
+    var autoHide: Bool = true
 
     var accent: Color { Color(hue: accentHue, saturation: 0.72, brightness: 0.98) }
+
+    init() {}
+
+    // Tolerant decoding so settings survive when new fields are added.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = Appearance()
+        style = (try? c.decodeIfPresent(DockStyle.self, forKey: .style)) ?? nil ?? d.style
+        tileSize = (try? c.decodeIfPresent(Double.self, forKey: .tileSize)) ?? nil ?? d.tileSize
+        cornerRadius = (try? c.decodeIfPresent(Double.self, forKey: .cornerRadius)) ?? nil ?? d.cornerRadius
+        spacing = (try? c.decodeIfPresent(Double.self, forKey: .spacing)) ?? nil ?? d.spacing
+        accentHue = (try? c.decodeIfPresent(Double.self, forKey: .accentHue)) ?? nil ?? d.accentHue
+        position = (try? c.decodeIfPresent(DockPosition.self, forKey: .position)) ?? nil ?? d.position
+        alignment = (try? c.decodeIfPresent(DockAlignment.self, forKey: .alignment)) ?? nil ?? d.alignment
+        offset = (try? c.decodeIfPresent(Double.self, forKey: .offset)) ?? nil ?? d.offset
+        screenIndex = (try? c.decodeIfPresent(Int.self, forKey: .screenIndex)) ?? nil ?? d.screenIndex
+        floatingX = (try? c.decodeIfPresent(Double.self, forKey: .floatingX)) ?? nil
+        floatingY = (try? c.decodeIfPresent(Double.self, forKey: .floatingY)) ?? nil
+        autoHide = (try? c.decodeIfPresent(Bool.self, forKey: .autoHide)) ?? nil ?? d.autoHide
+    }
 }
 
 struct Profile: Codable, Identifiable, Equatable {

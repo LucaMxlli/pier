@@ -9,40 +9,38 @@ struct AppsWidget: View {
 
     var body: some View {
         let pinned = store.active.pinned
-        let extra = store.showRunning
-            ? running.regular.map(\.path).filter { !pinned.contains($0) }
-            : []
-        let iconSize = 50 * s
-        let step = iconSize + 6 * s
-        let count = CGFloat(max(pinned.count + extra.count + (store.showTrash ? 1 : 0), 1))
-        let dividers = CGFloat((extra.isEmpty ? 0 : 1) + (store.showTrash ? 1 : 0)) * 9 * s
-        let units = max(1, (count * step + dividers + 14 * s) / (baseTile * s))
-        Tile(units: units, inset: 7) {
-            HStack(spacing: 6 * s) {
-                if pinned.isEmpty && extra.isEmpty {
-                    Image(systemName: "plus.app")
-                        .font(.system(size: 26 * s))
-                        .foregroundStyle(.secondary)
-                        .help("Apps oder Ordner hierher ziehen")
-                }
-                ForEach(pinned, id: \.self) { path in
-                    AppIcon(path: path, size: iconSize, running: running.paths.contains(path), pinned: true)
-                }
-                if !extra.isEmpty {
-                    DockDivider()
-                    ForEach(extra, id: \.self) { path in
-                        AppIcon(path: path, size: iconSize, running: true, pinned: false)
-                    }
-                }
-                if store.showTrash {
-                    DockDivider()
-                    TrashIcon(size: iconSize)
+        let apps = pinned.filter { $0.hasSuffix(".app") }
+        let others = pinned.filter { !$0.hasSuffix(".app") }
+        let extra = store.showRunning ? running.regular.map(\.path).filter { !pinned.contains($0) } : []
+        let h = baseTile * s
+        let icon = (h * 0.8).rounded()
+        HStack(spacing: max(2, h * 0.06)) {
+            if pinned.isEmpty && extra.isEmpty {
+                Image(systemName: "plus.app")
+                    .font(.system(size: icon * 0.5))
+                    .foregroundStyle(.secondary)
+                    .frame(width: icon, height: h)
+                    .help("Apps oder Ordner hierher ziehen")
+            }
+            ForEach(apps, id: \.self) { path in
+                AppIcon(path: path, size: icon, running: running.paths.contains(path), pinned: true)
+            }
+            if !extra.isEmpty {
+                DockDivider()
+                ForEach(extra, id: \.self) { path in
+                    AppIcon(path: path, size: icon, running: true, pinned: false)
                 }
             }
-            .frame(maxWidth: .infinity)
+            if !others.isEmpty || store.showTrash { DockDivider() }
+            ForEach(others, id: \.self) { path in
+                AppIcon(path: path, size: icon, running: false, pinned: true)
+            }
+            if store.showTrash { TrashIcon(size: icon) }
         }
-        .overlay(
-            RoundedRectangle(cornerRadius: 18 * s, style: .continuous)
+        .frame(height: h)
+        .padding(.horizontal, 2)
+        .background(
+            RoundedRectangle(cornerRadius: h * 0.3, style: .continuous)
                 .strokeBorder(Color.accentColor, lineWidth: dropTarget ? 2 : 0)
         )
         .onDrop(of: [.fileURL], isTargeted: $dropTarget) { providers in
@@ -60,7 +58,7 @@ struct AppsWidget: View {
 struct DockDivider: View {
     @Environment(\.dockScale) private var s
     var body: some View {
-        Rectangle().fill(Color.primary.opacity(0.2)).frame(width: 1, height: 44 * s).padding(.horizontal, 1 * s)
+        Rectangle().fill(Color.primary.opacity(0.18)).frame(width: 1, height: baseTile * s * 0.62).padding(.horizontal, 3)
     }
 }
 
@@ -75,7 +73,7 @@ struct TrashIcon: View {
     }
 
     var body: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: 2) {
             Image(nsImage: NSImage(named: full ? NSImage.trashFullName : NSImage.trashEmptyName) ?? NSImage())
                 .resizable()
                 .frame(width: size, height: size)
@@ -124,13 +122,13 @@ struct AppIcon: View {
 
     var body: some View {
         let url = URL(fileURLWithPath: path)
-        VStack(spacing: 3) {
+        VStack(spacing: 2) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: path))
                 .resizable()
                 .interpolation(.high)
                 .frame(width: size, height: size)
-                .scaleEffect(hover ? 1.12 : 1, anchor: .bottom)
-                .offset(y: bounce ? -8 : 0)
+                .scaleEffect(hover ? 1.08 : 1, anchor: .bottom)
+                .offset(y: bounce ? -6 : 0)
                 .animation(.spring(response: 0.25, dampingFraction: 0.6), value: hover)
             Circle()
                 .fill(Color.primary.opacity(running ? 0.75 : 0))
@@ -166,8 +164,46 @@ struct AppIcon: View {
 struct NowPlayingWidget: View {
     @ObservedObject var np = NowPlayingService.shared
     @Environment(\.dockScale) private var s
+    @Environment(\.dockCompact) private var compact
 
     var body: some View {
+        Group {
+            if compact { compactBody } else { full }
+        }
+        .onAppear { np.start() }
+    }
+
+    private var compactBody: some View {
+        let h = baseTile * s
+        return HStack(spacing: 8) {
+            artworkView(size: h - 10, radius: 10)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(np.player == nil ? "Nichts läuft" : np.title)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .lineLimit(1)
+                if np.player != nil {
+                    Text(np.artist)
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(width: h * 1.55, alignment: .leading)
+            HStack(spacing: 10) {
+                control("backward.fill", "previous track")
+                control(np.playing ? "pause.fill" : "play.fill", "playpause", big: true)
+                control("forward.fill", "next track")
+            }
+            .padding(.trailing, 6)
+        }
+        .padding(5)
+        .frame(height: h)
+        .background(
+            RoundedRectangle(cornerRadius: h * 0.3, style: .continuous).fill(Color.primary.opacity(0.05))
+        )
+    }
+
+    private var full: some View {
         Tile(units: 2.8, inset: 8) {
             HStack(spacing: 9 * s) {
                 artwork
@@ -206,30 +242,30 @@ struct NowPlayingWidget: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .onAppear { np.start() }
     }
 
-    private var artwork: some View {
+    private var artwork: some View { artworkView(size: 66 * s, radius: 12 * s) }
+
+    private func artworkView(size: CGFloat, radius: CGFloat) -> some View {
         ZStack {
             if let img = np.artwork {
                 Image(nsImage: img).resizable().aspectRatio(contentMode: .fill)
             } else {
                 LinearGradient(colors: [.pink, .orange], startPoint: .topLeading, endPoint: .bottomTrailing)
                 Image(systemName: "music.note")
-                    .font(.system(size: 22 * s, weight: .semibold))
+                    .font(.system(size: size * 0.35, weight: .semibold))
                     .foregroundStyle(.white)
             }
         }
-        .frame(width: 66 * s, height: 66 * s)
-        .clipShape(RoundedRectangle(cornerRadius: 12 * s, style: .continuous))
-        .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 
     private func control(_ symbol: String, _ cmd: String, big: Bool = false) -> some View {
         Button { np.command(cmd) } label: {
             Image(systemName: symbol)
-                .font(.system(size: (big ? 15 : 11) * s, weight: .semibold))
-                .frame(width: 18 * s, height: 16 * s)
+                .font(.system(size: compact ? (big ? 13 : 10) : (big ? 15 : 11) * s, weight: .semibold))
+                .frame(width: compact ? 14 : 18 * s, height: compact ? 14 : 16 * s)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

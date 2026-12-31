@@ -126,18 +126,17 @@ final class Store: ObservableObject {
     }
 
     private static func defaultPinned() -> [String] {
-        let candidates = [
-            "/System/Library/CoreServices/Finder.app",
-            "/Applications/Safari.app",
-            "/System/Applications/Mail.app",
-            "/System/Applications/Calendar.app",
-            "/System/Applications/Notes.app",
-            "/System/Applications/Music.app",
-            "/System/Applications/System Settings.app",
-        ]
-        var list = candidates.filter { FileManager.default.fileExists(atPath: $0) }
-        let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
-        if let d = downloads { list.append(d.path) }
-        return list
+        let fromDock = SystemDock.importItems()
+        if !fromDock.isEmpty { return fromDock }
+        return ["/System/Library/CoreServices/Finder.app", "/System/Applications/Mail.app"]
+            .filter { FileManager.default.fileExists(atPath: $0) }
+    }
+
+    func importFromSystemDock() {
+        let items = SystemDock.importItems()
+        guard !items.isEmpty else { return }
+        var p = active
+        p.pinned = items
+        active = p
     }
 }

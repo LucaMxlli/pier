@@ -5,8 +5,46 @@ import UniformTypeIdentifiers
 struct PomodoroWidget: View {
     @ObservedObject var p = PomodoroModel.shared
     @Environment(\.dockScale) private var s
+    @Environment(\.dockCompact) private var compact
 
     var body: some View {
+        Group {
+            if compact {
+                Tile(units: 1.75) {
+                    HStack(spacing: 6) {
+                        ZStack {
+                            Ring(value: p.progress, color: p.onBreak ? .green : .accentColor, lineWidth: 3)
+                            Image(systemName: p.running ? "pause.fill" : "play.fill")
+                                .font(.system(size: 10, weight: .bold))
+                        }
+                        .frame(width: 30, height: 30)
+                        .contentShape(Circle())
+                        .onTapGesture { p.toggle() }
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(String(format: "%02d:%02d", p.remaining / 60, p.remaining % 60))
+                                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .fixedSize()
+                            Text(p.onBreak ? "Pause" : "Fokus")
+                                .font(.system(size: 9.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+            } else {
+                full
+            }
+        }
+        .contextMenu {
+            Button(p.running ? "Pausieren" : "Starten") { p.toggle() }
+            Button(p.onBreak ? "Pause überspringen" : "Zur Pause springen") { p.skip() }
+            Button("Zurücksetzen") { p.reset() }
+        }
+    }
+
+    private var full: some View {
         Tile(units: 1.7) {
             HStack(spacing: 8 * s) {
                 ZStack {
@@ -28,11 +66,6 @@ struct PomodoroWidget: View {
                 }
                 Spacer(minLength: 0)
             }
-        }
-        .contextMenu {
-            Button(p.running ? "Pausieren" : "Starten") { p.toggle() }
-            Button(p.onBreak ? "Pause überspringen" : "Zur Pause springen") { p.skip() }
-            Button("Zurücksetzen") { p.reset() }
         }
     }
 }

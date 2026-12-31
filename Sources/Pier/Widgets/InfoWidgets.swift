@@ -3,7 +3,29 @@ import EventKit
 
 struct ClockWidget: View {
     @Environment(\.dockScale) private var s
+    @Environment(\.dockCompact) private var compact
     var body: some View {
+        if compact {
+            Tile(units: 1.45) {
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(ctx.date, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+                            .font(.system(size: 19, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                        Text(ctx.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        } else {
+            full
+        }
+    }
+
+    private var full: some View {
         Tile(units: 1.6) {
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 VStack(alignment: .leading, spacing: 2 * s) {
@@ -30,8 +52,38 @@ struct ClockWidget: View {
 struct WeatherWidget: View {
     @ObservedObject var w = WeatherService.shared
     @Environment(\.dockScale) private var s
+    @Environment(\.dockCompact) private var compact
 
     var body: some View {
+        Group {
+            if compact {
+                Tile(units: 1.45) {
+                    HStack(spacing: 6) {
+                        Image(systemName: WeatherService.symbol(w.code, day: w.isDay))
+                            .symbolRenderingMode(.multicolor)
+                            .font(.system(size: 18))
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(w.temperature.map { "\(Int($0.rounded()))°" } ?? "–")
+                                .font(.system(size: 17, weight: .semibold, design: .rounded))
+                            Text(w.place.isEmpty ? "Wetter" : w.place)
+                                .font(.system(size: 9.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+                .help(w.days.prefix(3).map {
+                    "\($0.date.formatted(.dateTime.weekday(.abbreviated))): \(Int($0.max.rounded()))° / \(Int($0.min.rounded()))°"
+                }.joined(separator: "\n"))
+            } else {
+                full
+            }
+        }
+        .onAppear { w.start() }
+    }
+
+    private var full: some View {
         Tile(units: 2.1) {
             HStack(spacing: 8 * s) {
                 VStack(alignment: .leading, spacing: 2 * s) {
@@ -71,7 +123,6 @@ struct WeatherWidget: View {
                 }
             }
         }
-        .onAppear { w.start() }
         .help("Ort in den Einstellungen ändern")
     }
 }
@@ -79,8 +130,44 @@ struct WeatherWidget: View {
 struct CalendarWidget: View {
     @ObservedObject var ev = EventsService.shared
     @Environment(\.dockScale) private var s
+    @Environment(\.dockCompact) private var compact
 
     var body: some View {
+        Group {
+            if compact { compactBody } else { full }
+        }
+        .onAppear { ev.start() }
+        .onTapGesture { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app")) }
+    }
+
+    private var compactBody: some View {
+        Tile(units: 2.4) {
+            VStack(alignment: .leading, spacing: 1) {
+                if !ev.calendarAccess {
+                    Button("Kalender erlauben") { ev.requestCalendar() }.font(.system(size: 11))
+                } else if let e = ev.events.first {
+                    Text(timeLabel(e))
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(Color(nsColor: e.calendar.color ?? .systemBlue))
+                    Text(e.title ?? "")
+                        .font(.system(size: 12, weight: .medium))
+                        .lineLimit(1)
+                    if ev.events.count > 1 {
+                        Text("+\(ev.events.count - 1) weitere")
+                            .font(.system(size: 9))
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    Label("Keine Termine", systemImage: "calendar")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var full: some View {
         Tile(units: 2.6) {
             VStack(alignment: .leading, spacing: 4 * s) {
                 HStack {
@@ -121,8 +208,6 @@ struct CalendarWidget: View {
                 }
             }
         }
-        .onAppear { ev.start() }
-        .onTapGesture { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app")) }
     }
 
     private func timeLabel(_ e: EKEvent) -> String {
@@ -188,10 +273,11 @@ struct RemindersWidget: View {
 struct SystemStatsWidget: View {
     @ObservedObject var st = SystemStats.shared
     @Environment(\.dockScale) private var s
+    @Environment(\.dockCompact) private var compact
 
     var body: some View {
-        Tile(units: 2.2) {
-            HStack(spacing: 8 * s) {
+        Tile(units: compact ? 2 : 2.2) {
+            HStack(spacing: compact ? 6 : 8 * s) {
                 gauge("CPU", st.cpu, .green)
                 gauge("RAM", st.memory, .orange)
                 gauge("SSD", st.disk, .blue)
@@ -204,15 +290,16 @@ struct SystemStatsWidget: View {
     private func gauge(_ label: String, _ v: Double, _ c: Color) -> some View {
         VStack(spacing: 4 * s) {
             ZStack {
-                Ring(value: v, color: c, lineWidth: 4.5 * s)
+                Ring(value: v, color: c, lineWidth: compact ? 3 : 4.5 * s)
                 Text("\(Int((v * 100).rounded()))")
-                    .font(.system(size: 11 * s, weight: .bold, design: .rounded))
+                    .font(.system(size: compact ? 10 : 11 * s, weight: .semibold, design: .rounded))
                     .monospacedDigit()
             }
-            .frame(width: 38 * s, height: 38 * s)
-            SmallLabel(text: label)
+            .frame(width: compact ? 30 : 38 * s, height: compact ? 30 : 38 * s)
+            if !compact { SmallLabel(text: label) }
         }
         .frame(maxWidth: .infinity)
+        .help(label)
     }
 }
 

@@ -69,6 +69,7 @@ struct AppsSettings: View {
             }
             HStack {
                 Button("App oder Ordner hinzufügen…", action: add)
+                Button("Aus macOS-Dock übernehmen") { store.importFromSystemDock() }
                 Spacer()
                 Toggle("Laufende Apps anzeigen", isOn: $store.showRunning)
                 Toggle("Papierkorb", isOn: $store.showTrash)
@@ -102,11 +103,12 @@ struct AppearanceSettings: View {
                     Slider(value: $store.active.appearance.accentHue, in: 0...1)
                     Circle().fill(store.active.appearance.accent).frame(width: 18, height: 18)
                 }
-                slider("Größe", $store.active.appearance.tileSize, 60...130)
+                slider("Größe", $store.active.appearance.tileSize, 44...130)
                 slider("Eckenradius", $store.active.appearance.cornerRadius, 6...40)
                 slider("Abstand", $store.active.appearance.spacing, 2...18)
             }
             Section("Position") {
+                Toggle("Automatisch ausblenden (wie das macOS-Dock)", isOn: $store.active.appearance.autoHide)
                 Picker("Lage", selection: $store.active.appearance.position) {
                     ForEach(DockPosition.allCases) { Text($0.title).tag($0) }
                 }
@@ -231,6 +233,23 @@ struct GeneralSettings: View {
 /// Hides the macOS Dock by turning on auto-hide with a huge delay, the usual trick for Dock replacements.
 enum SystemDock {
     private static let key = "pier.replacedDock"
+
+    /// Paths of the apps and folders currently kept in the macOS Dock.
+    static func importItems() -> [String] {
+        guard let d = UserDefaults(suiteName: "com.apple.dock") else { return [] }
+        let tiles = (d.array(forKey: "persistent-apps") ?? []) + (d.array(forKey: "persistent-others") ?? [])
+        // Finder is always first in the macOS Dock but not stored in its prefs.
+        let finder = "/System/Library/CoreServices/Finder.app"
+        return [finder] + tiles.compactMap { tile in
+            guard let t = tile as? [String: Any],
+                  let data = t["tile-data"] as? [String: Any],
+                  let file = data["file-data"] as? [String: Any],
+                  let str = file["_CFURLString"] as? String,
+                  let url = URL(string: str), url.isFileURL else { return nil }
+            let path = url.path
+            return FileManager.default.fileExists(atPath: path) ? path : nil
+        }
+    }
 
     static var isReplaced: Bool { UserDefaults.standard.bool(forKey: key) }
 

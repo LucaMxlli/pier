@@ -3,6 +3,7 @@ import AppKit
 
 private struct DockScaleKey: EnvironmentKey { static let defaultValue: CGFloat = 1 }
 private struct DockStyleKey: EnvironmentKey { static let defaultValue: DockStyle = .glass }
+private struct DockCompactKey: EnvironmentKey { static let defaultValue: Bool = false }
 
 extension EnvironmentValues {
     var dockScale: CGFloat {
@@ -12,6 +13,11 @@ extension EnvironmentValues {
     var dockStyle: DockStyle {
         get { self[DockStyleKey.self] }
         set { self[DockStyleKey.self] = newValue }
+    }
+    /// True at Dock-like sizes: widgets drop secondary details and use fixed, readable fonts.
+    var dockCompact: Bool {
+        get { self[DockCompactKey.self] }
+        set { self[DockCompactKey.self] = newValue }
     }
 }
 
@@ -23,7 +29,13 @@ struct DockView: View {
     var body: some View {
         let a = store.active.appearance
         let s = a.tileSize / baseTile
-        HStack(spacing: a.spacing * s) {
+        let compact = a.tileSize < 72
+        let pad: CGFloat = compact ? 6 : a.spacing * s + 2
+        let height = a.tileSize + pad * 2
+        let radius = min(a.cornerRadius * s, height / 2)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+
+        let content = HStack(spacing: compact ? 6 : a.spacing * s) {
             if a.position == .floating { DragGrip() }
             ForEach(store.enabledWidgets) { w in
                 WidgetHost(kind: w.kind)
@@ -32,26 +44,44 @@ struct DockView: View {
                 Tile(units: 2.4) {
                     Button("Widgets hinzufügen…") { SettingsWindow.shared.show() }
                         .buttonStyle(.plain)
-                        .font(.system(size: 13 * s, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                 }
             }
         }
-        .padding(a.spacing * s + 2)
-        .background(DockBackground(appearance: a))
-        .clipShape(RoundedRectangle(cornerRadius: a.cornerRadius * s, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: a.cornerRadius * s, style: .continuous)
-                .strokeBorder(Color.white.opacity(a.style == .light ? 0.6 : 0.14), lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.32), radius: 12, y: 5)
+        .padding(pad)
+
+        Group {
+            if #available(macOS 26.0, *), a.style == .glass {
+                content.glassEffect(.regular, in: shape)
+            } else {
+                content
+                    .background(DockBackground(appearance: a))
+                    .clipShape(shape)
+                    .overlay(shape.strokeBorder(Color.white.opacity(a.style == .light ? 0.6 : 0.14), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
+            }
+        }
         .contextMenu { DockContextMenu() }
         .padding(dockShadowPad)
         .fixedSize()
         .environment(\.dockScale, s)
+        .environment(\.dockCompact, compact)
         .environment(\.dockStyle, a.style)
-        .environment(\.colorScheme, a.style == .light ? .light : .dark)
+        .modifier(SchemeOverride(style: a.style))
         .tint(a.accent)
         .animation(.spring(response: 0.35, dampingFraction: 0.85), value: store.enabledWidgets.map(\.kind))
+    }
+}
+
+/// Glass follows the system appearance; the other styles pin a scheme so text stays readable.
+private struct SchemeOverride: ViewModifier {
+    let style: DockStyle
+    func body(content: Content) -> some View {
+        switch style {
+        case .glass: content
+        case .light: content.environment(\.colorScheme, .light)
+        case .dark, .tinted: content.environment(\.colorScheme, .dark)
+        }
     }
 }
 
@@ -110,7 +140,7 @@ struct DragGrip: View {
         Capsule()
             .fill(Color.secondary.opacity(0.6))
             .frame(width: 4, height: 30 * s)
-            .frame(width: 12, height: baseTile * s)
+            .frame(width: 10, height: baseTile * s)
             .contentShape(Rectangle())
             .onHover { inside in inside ? NSCursor.openHand.push() : NSCursor.pop() }
             .gesture(
@@ -144,18 +174,20 @@ struct Tile<Content: View>: View {
     var inset: CGFloat = 10
     @ViewBuilder var content: () -> Content
     @Environment(\.dockScale) private var s
-    @Environment(\.dockStyle) private var style
+    @Environment(\.dockCompact) private var compact
     @State private var hover = false
 
     var body: some View {
+        let h = baseTile * s
         content()
-            .padding(inset * s)
-            .frame(width: baseTile * s * units, height: baseTile * s)
+            .padding(.horizontal, compact ? 8 : inset * s)
+            .padding(.vertical, compact ? 5 : inset * s)
+            .frame(width: h * units, height: h)
             .background(
-                RoundedRectangle(cornerRadius: 18 * s, style: .continuous)
-                    .fill(Color.primary.opacity(hover ? 0.12 : (style == .light ? 0.06 : 0.08)))
+                RoundedRectangle(cornerRadius: compact ? h * 0.3 : 18 * s, style: .continuous)
+                    .fill(Color.primary.opacity(hover ? 0.1 : 0.05))
             )
-            .scaleEffect(hover ? 1.025 : 1)
+            .clipped()
             .animation(.easeOut(duration: 0.15), value: hover)
             .onHover { hover = $0 }
     }
@@ -193,9 +225,10 @@ struct Bar: View {
 struct SmallLabel: View {
     let text: String
     @Environment(\.dockScale) private var s
+    @Environment(\.dockCompact) private var compact
     var body: some View {
         Text(text)
-            .font(.system(size: 9.5 * s, weight: .semibold))
+            .font(.system(size: compact ? 8.5 : 9.5 * s, weight: .semibold))
             .foregroundStyle(.secondary)
             .textCase(.uppercase)
             .lineLimit(1)

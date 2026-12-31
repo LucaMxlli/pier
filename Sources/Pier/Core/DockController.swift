@@ -72,6 +72,19 @@ final class DockController {
         }
     }
 
+    // MARK: Layout & auto-hide
+
+    private var revealed = false
+    private var leftAt: Date?
+    private var hideTask: Task<Void, Never>?
+    private var shownFrame: NSRect = .zero
+    private var hiddenFrame: NSRect = .zero
+
+    private var autoHideActive: Bool {
+        let a = Store.shared.active.appearance
+        return a.autoHide && a.position != .floating
+    }
+
     func relayout() {
         guard let panel, let hosting, !isDragging else { return }
         let store = Store.shared
@@ -85,7 +98,9 @@ final class DockController {
         let screens = NSScreen.screens
         guard !screens.isEmpty else { return }
         let screen = screens[min(max(a.screenIndex, 0), screens.count - 1)]
-        let vf = screen.visibleFrame
+        // With auto-hide Pier sits on the screen edge itself, like the macOS Dock.
+        let area = autoHideActive ? screen.frame : screen.visibleFrame
+        let vf = a.position == .top ? screen.visibleFrame : area
         let pad = dockShadowPad
 
         func x() -> CGFloat {
@@ -112,7 +127,76 @@ final class DockController {
             origin.x = min(max(origin.x, f.minX - pad), f.maxX - size.width + pad)
             origin.y = min(max(origin.y, f.minY - pad), f.maxY - size.height + pad)
         }
-        panel.setFrame(NSRect(origin: origin, size: size), display: true)
+        shownFrame = NSRect(origin: origin, size: size)
+        hiddenFrame = shownFrame
+        if a.position == .top {
+            hiddenFrame.origin.y = screen.frame.maxY + 2
+        } else {
+            hiddenFrame.origin.y = screen.frame.minY - size.height - 2
+        }
+
+        if autoHideActive {
+            startMouseWatch()
+            panel.setFrame(revealed ? shownFrame : hiddenFrame, display: true)
+        } else {
+            revealed = true
+            panel.setFrame(shownFrame, display: true)
+        }
         if !panel.isVisible { panel.orderFrontRegardless() }
+    }
+
+    private func startMouseWatch() {
+        guard hideTask == nil else { return }
+        hideTask = Task { [weak self] in
+            while !Task.isCancelled {
+                self?.checkMouse()
+                try? await Task.sleep(for: .milliseconds(60))
+            }
+        }
+    }
+
+    private func checkMouse() {
+        guard autoHideActive, Store.shared.visible, !isDragging, let panel else {
+            if !revealed && !autoHideActive { revealed = true }
+            return
+        }
+        let m = NSEvent.mouseLocation
+        let a = Store.shared.active.appearance
+        let screens = NSScreen.screens
+        guard !screens.isEmpty else { return }
+        let screen = screens[min(max(a.screenIndex, 0), screens.count - 1)]
+        let f = screen.frame
+        let dock = shownFrame.insetBy(dx: dockShadowPad, dy: dockShadowPad)
+
+        if !revealed {
+            let atEdge = a.position == .top ? m.y >= f.maxY - 2 : m.y <= f.minY + 2
+            let inRange = m.x >= dock.minX - 20 && m.x <= dock.maxX + 20
+            if atEdge && inRange { setRevealed(true) }
+            return
+        }
+
+        // Keep it open while the pointer is over it, a popover/menu is open, or someone types into it.
+        let hot = dock.insetBy(dx: -12, dy: -14)
+        let popoverOpen = NSApp.windows.contains { $0.isVisible && $0 !== panel && $0.className.contains("Popover") }
+        let typing = panel.isKeyWindow && panel.firstResponder is NSTextView
+        if hot.contains(m) || popoverOpen || typing {
+            leftAt = nil
+            return
+        }
+        if leftAt == nil { leftAt = Date() }
+        if let t = leftAt, Date().timeIntervalSince(t) > 0.35 {
+            leftAt = nil
+            setRevealed(false)
+        }
+    }
+
+    private func setRevealed(_ show: Bool) {
+        guard let panel, show != revealed else { return }
+        revealed = show
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = show ? 0.22 : 0.28
+            ctx.timingFunction = CAMediaTimingFunction(name: show ? .easeOut : .easeIn)
+            panel.animator().setFrame(show ? shownFrame : hiddenFrame, display: true)
+        }
     }
 }
