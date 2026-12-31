@@ -108,6 +108,8 @@ struct DockContextMenu: View {
         }
         Button("Einstellungen…") { SettingsWindow.shared.show() }
         Button("Ausblenden") { store.visible = false }
+        Divider()
+        Button("Pier beenden") { NSApp.terminate(nil) }
     }
 }
 
@@ -331,6 +333,7 @@ struct WidgetMenu: View {
             }
         }
         Button("Einstellungen…") { SettingsWindow.shared.show() }
+        Button("Pier beenden") { NSApp.terminate(nil) }
     }
 }
 

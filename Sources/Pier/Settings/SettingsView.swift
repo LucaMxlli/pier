@@ -177,6 +177,7 @@ struct GeneralSettings: View {
     @State private var city = Store.shared.weatherCity
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var replaceDock = SystemDock.isReplaced
+    @AppStorage("pier.showMenuBarIcon") private var menuBarIcon = false
 
     var body: some View {
         Form {
@@ -211,6 +212,11 @@ struct GeneralSettings: View {
                     else { Button("Erlauben") { events.requestReminders() } }
                 }
                 Text("Musik, Dunkelmodus und Ton fragen beim ersten Klick nach Automations-Zugriff.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Menüleiste") {
+                Toggle("Symbol in der Menüleiste anzeigen", isOn: $menuBarIcon)
+                Text("Einstellungen und Beenden gibt's auch per Rechtsklick aufs Dock. Ausgeblendetes Dock: Pier einfach nochmal starten.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Start") {
