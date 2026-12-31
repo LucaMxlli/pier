@@ -15,6 +15,7 @@ final class DockPanel: NSPanel {
         hasShadow = false
         hidesOnDeactivate = false
         becomesKeyOnlyIfNeeded = true
+        acceptsMouseMovedEvents = true
         isMovable = false
     }
 
